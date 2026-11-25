@@ -96,6 +96,14 @@ class Sonarr(_Arr):
                 release.get("title"), release.get("indexerId"), self.preferred_indexer))
         return self.call("POST", "release", {"guid": release["guid"], "indexerId": release["indexerId"]})
 
+    def manual_import_preview(self, path):
+        """Sonarr's parse of one file (quality, languages) as ManualImport wants it, or None."""
+        items = self.get("manualimport", folder=os.path.dirname(path), filterExistingFiles="false")
+        return next((i for i in items if i.get("path") == path), None)
+
+    def releases_for_episode(self, episode_id):
+        return self.get("release", episodeId=episode_id)
+
     def manual_import(self, files, import_mode="move"):
         """files: [{path, seriesId, episodeIds, ...}] as Sonarr's ManualImport command takes them."""
         return self.command("ManualImport", files=files, importMode=import_mode)

@@ -93,3 +93,15 @@ def test_gotify_send(server):
     c = server.calls[0]
     assert c["headers"]["X-Gotify-Key"] == "gt"
     assert c["body"] == {"title": "media-health", "message": "3 files fixed", "priority": 4}
+
+
+def test_manual_import_preview_finds_the_file(server):
+    server.routes[("GET", "/api/v3/manualimport")] = [{"path": "/d/a.mkv", "quality": {"q": 1}}, {"path": "/d/b.mkv", "quality": {"q": 2}}]
+    assert Sonarr(inst(server)).manual_import_preview("/d/b.mkv")["quality"] == {"q": 2}
+    assert server.calls[0]["query"] == {"folder": "/d", "filterExistingFiles": "false"}
+
+
+def test_releases_for_episode(server):
+    server.routes[("GET", "/api/v3/release")] = [{"guid": "g"}]
+    assert Sonarr(inst(server)).releases_for_episode(41) == [{"guid": "g"}]
+    assert server.calls[0]["query"] == {"episodeId": "41"}
