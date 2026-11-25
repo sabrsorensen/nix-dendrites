@@ -6,6 +6,7 @@
   tesseract,
   mpv,
   intel-media-driver,
+  dejavu_fonts,
 }:
 python3Packages.buildPythonApplication {
   pname = "media-health";
@@ -45,6 +46,10 @@ python3Packages.buildPythonApplication {
     mkvtoolnix-cli
     tesseract
   ];
+  # title-card tests render a card with drawtext and read it back with tesseract
+  preCheck = ''
+    export MEDIA_HEALTH_TEST_FONT=${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf
+  '';
 
   meta = {
     description = "Self-healing Plex library tools (scan, split, fix, monitor) and the media-review GUI";
