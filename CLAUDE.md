@@ -166,6 +166,8 @@ architecture layer just because a host has a special integration stack.
   go. Adding one? Add a `warnings` entry (with a recheck command) if it's an
   upstream bug, otherwise list it here.
 - [docs/postgresql-17-to-18-migration.md](docs/postgresql-17-to-18-migration.md)
+- [docs/media-health-runbook.md](docs/media-health-runbook.md) — cutover,
+  daily use and back-out for the media-health services and media-review.
 - [docs/preservation-investigation.md](docs/preservation-investigation.md) —
   impermanence is the current persistence provider; don't start a migration
   to Preservation until the first ephemeral-root host is chosen.
