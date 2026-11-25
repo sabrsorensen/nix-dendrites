@@ -8,7 +8,7 @@ and how to back out. Design: [superpowers/specs/2026-11-25-media-health-design.m
 
 | Unit (Atlas) | When | Does |
 |---|---|---|
-| `media-health-governor` | always | freezes the job units below while anyone streams from Plex; thaws 5 min after the last stream, and on start/stop |
+| `media-health-governor` | always | pauses the job units below while Plex transcodes video for someone (`my.mediaHealth.governorFreezeOn`); resumes 5 min after, and on start/stop |
 | `media-health-splitter` | always | splits approved + confident multi-episode **downloads** into `downloads/split` |
 | `media-health-splitter-library` | always | splits **approved** library files into `downloads/split-library` (`my.mediaHealth.librarySplitAuto` adds confident ones) |
 | `media-health-scan` | 02:00 | scans new downloads, looks them up in Sonarr, adds the SpongeBob theme to new splits; also lists the library files Sonarr has as multi-episode and scans them for review |
@@ -120,12 +120,11 @@ systemd-run --pty --wait -p User=media-health -p Group=media -p UMask=0002 \
   -p EnvironmentFile=/run/secrets/media-health_env media-health episodes --store library --list FILE
 ```
 
-## Frozen units
+## Paused units
 
-While someone streams, the governor freezes the job units, and systemd refuses to stop or restart a frozen unit.
-Deploys that change the package restart the governor first (it thaws everything as it exits). For anything else -
-deploying a config-only change mid-stream, or stopping a job by hand - stop the governor first:
-`systemctl stop media-health-governor` (thaws), do the work, `systemctl start media-health-governor`.
+While someone's video is being transcoded, the governor pauses the job units with SIGSTOP (and resumes them with
+SIGCONT). Paused units can still be stopped and restarted - systemd sends SIGCONT with SIGTERM - so deploys and
+`systemctl stop` work at any time. (An earlier version used `systemctl freeze`, which systemd won't stop.)
 
 ## Day to day
 
@@ -145,7 +144,6 @@ deploying a config-only change mid-stream, or stopping a job by hand - stop the 
 ## Backing out
 
 ```sh
-systemctl stop media-health-governor      # thaws everything first - frozen units can't be stopped
 systemctl stop 'media-health-*'
 ```
 

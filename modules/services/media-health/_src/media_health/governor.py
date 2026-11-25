@@ -1,6 +1,8 @@
-"""Freeze the media-health job units while anyone streams from Plex; thaw after `idle_minutes`
-without a stream. Uses systemd's cgroup freezer, so every ffmpeg/mkvmerge child is covered.
-Everything is thawed on start and on exit; if Tautulli can't be reached, jobs are left as they are."""
+"""Pause the media-health job units while Plex streams; resume after `idle_minutes` without one.
+Pausing is SIGSTOP to every process in the unit (ffmpeg/mkvmerge children included), resuming SIGCONT.
+Not systemd's freezer: a frozen unit can't be stopped or restarted, which broke deploys; a stop sends
+SIGTERM + SIGCONT, so a paused unit still stops cleanly. Everything is resumed on start and on exit;
+if Tautulli can't be reached, jobs are left as they are."""
 
 import signal
 import subprocess
@@ -25,9 +27,12 @@ def run(cfg, units, interval=30, idle_minutes=5, systemctl="systemctl", activity
     if activity is None:
         activity = Tautulli(cfg.tautulli_url, cfg.tautulli_key).activity
 
+    signals = {"freeze": "SIGSTOP", "thaw": "SIGCONT"}
+
     def all_units(verb):
         for u in units:
-            p = subprocess.run([systemctl, verb, u], capture_output=True, text=True)
+            p = subprocess.run([systemctl, "kill", "--kill-whom=all", "--signal=" + signals[verb], u],
+                               capture_output=True, text=True)
             if p.returncode and "not active" not in p.stderr and "not loaded" not in p.stderr:
                 log("{} {} failed: {}".format(verb, u, p.stderr.strip()[-200:]))
 
