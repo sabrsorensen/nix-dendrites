@@ -258,3 +258,22 @@ def test_collect_doesnt_rewrite_unchanged_open_problems(env):
            "container": "mkv", "streams": [["video", "h264"], ["audio", "dts"]]}
     assert len(heal.collect(env.cfg, env.st, [row])) == 1
     assert heal.collect(env.cfg, env.st, [row]) == []
+
+
+def test_approval_requests_are_one_message_per_run(env):
+    split_problem(env)
+    for n in (2, 3):
+        rel = "tv_shows/Show/Season 1/Show.S01E04E05.copy{}.mkv".format(n)
+        record(env.st, Problem(env.root + "/" + rel, "import_split",
+                               {"store": "library", "rel": "tv_shows/Show/Season 1/Show.S01E04E05.mkv"}))
+    env.h.run(10)
+    assert [p.state for p in load_all(env.st)] == ["awaiting_approval"] * 3
+    assert len(env.got.sent) == 1 and "3 imports" in env.got.sent[0][1]
+
+
+def test_mismatch_records_what_the_card_said(env):
+    split_problem(env)
+    env.verdicts["Show.S01E05.mkv"] = {"verdict": "mismatch", "best": "Seven", "read": "SEVEN written by someone"}
+    env.h.run(10)
+    reads = load_all(env.st)[0].evidence["card_reads"]
+    assert reads["Show.S01E05.mkv"] == {"expected": "Five", "best": "Seven", "read": "SEVEN written by someone"}

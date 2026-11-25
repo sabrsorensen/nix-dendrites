@@ -73,6 +73,7 @@ class Healer:
         self.fix_process, self.scan, self.verify, self.now, self.wait = fix_process, scan, verify, now, wait
         self.fix_ctx = fix_ctx
         self.by_name = {c.inst.name: c for c in clients}
+        self.asks = []
         for c in clients:
             if not c.inst.root_folders:
                 c.inst.root_folders = c.root_folders()
@@ -93,6 +94,12 @@ class Healer:
     def notify(self, p, title, message, priority=5):
         if not p.notified and self.gotify:
             self.gotify.send(title, message, priority)
+        p.notified = True
+
+    def ask(self, p):
+        """Queue an approval request; run() sends them as one message."""
+        if not p.notified:
+            self.asks.append(p)
         p.notified = True
 
     def rescan_owner(self, path):
@@ -155,24 +162,26 @@ class Healer:
             return
         if p.evidence.get("cards") != "ok" and g != "go":
             titles = [e["title"] for e in eps]
-            bad = {}
+            bad, reads = {}, {}
             for k, (part, t) in enumerate(zip(parts, targets)):
                 r = self.verify(part, by_num[t]["title"], titles, start=done.get("theme_added", 0.0) if k else 0.0)
                 if r["verdict"] != "match":
                     bad.setdefault(r["verdict"], []).append(os.path.basename(part))
+                    reads[os.path.basename(part)] = {"expected": by_num[t]["title"], "best": r.get("best"),
+                                                     "read": (r.get("read") or "")[:200]}
+            if reads:
+                p.evidence["card_reads"] = reads
             if bad.get("mismatch"):           # a different episode: back to review in the Splits tab
                 p.state, p.evidence["cards"] = "flagged", bad
                 return
             if bad:                           # card couldn't be read: a human looks at the frames
                 p.state, p.evidence["cards"] = "awaiting_approval", bad
-                self.notify(p, "media-health: check title cards",
-                            "{}: couldn't read the title card of {}".format(os.path.basename(rel), ", ".join(bad["unreadable"])))
+                self.ask(p)
                 return
             p.evidence["cards"] = "ok"
         if self.cfg.probation and g != "go":
             p.state = "awaiting_approval"
-            self.notify(p, "media-health: approval needed",
-                        "Import {} as {}".format(os.path.basename(rel), ", ".join("S{:02d}E{:02d}".format(*t) for t in targets)))
+            self.ask(p)
             return
         old_ids = {by_num[t]["file_id"] for t in targets if by_num[t].get("file_id")}
         files = []
@@ -208,8 +217,7 @@ class Healer:
                 return
             if g == "wait":
                 p.state = "awaiting_approval"
-                self.notify(p, "media-health: re-download needed",
-                            "{} is broken ({})".format(os.path.basename(p.file), "; ".join(p.evidence.get("problems", []))))
+                self.ask(p)
                 return
         c = self.owner(p.file)
         name = parse_name(os.path.basename(p.file))
@@ -269,6 +277,14 @@ class Healer:
                 p.state, p.evidence["error"] = "failed", str(e)[:500]
             p.save(self.st)
             done.append((p.key, p.state))
+        if self.asks and self.gotify:
+            kinds = {}
+            for q in self.asks:
+                kinds[q.cls] = kinds.get(q.cls, 0) + 1
+            what = ", ".join("{} {}".format(n, {"import_split": "imports", "wrong_episode": "imports",
+                                                "broken_no_source": "re-downloads"}.get(c, c)) for c, n in sorted(kinds.items()))
+            self.gotify.send("media-health: approvals waiting", "{} waiting in media-review → Approvals".format(what), 5)
+        self.asks = []
         return done
 
 
