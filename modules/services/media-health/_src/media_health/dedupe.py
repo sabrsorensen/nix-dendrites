@@ -28,10 +28,9 @@ def _walk(roots, min_size):
 
 
 def roots(cfg):
-    """(download roots, library roots): downloads/completed vs. every other top-level media folder."""
+    """(download roots, library roots): downloads/completed and the configured video libraries."""
     downloads = [os.path.join(cfg.data_root, "downloads", "completed")]
-    libs = [os.path.join(cfg.data_root, d) for d in sorted(os.listdir(cfg.data_root))
-            if d != "downloads" and not d.startswith(".") and os.path.isdir(os.path.join(cfg.data_root, d))]
+    libs = [os.path.join(cfg.data_root, d) for d in cfg.library_dirs if os.path.isdir(os.path.join(cfg.data_root, d))]
     return downloads, libs
 
 

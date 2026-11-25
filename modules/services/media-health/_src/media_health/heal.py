@@ -81,6 +81,10 @@ class Healer:
         inst = instance_for_path(path, [c.inst for c in self.clients])
         return self.by_name[inst.name] if inst else None
 
+    def in_library(self, path):
+        libs = [os.path.join(self.cfg.data_root, d) + "/" for d in self.cfg.library_dirs]
+        return any(os.path.abspath(path).startswith(l) for l in libs)
+
     def store_for(self, name):
         path = self.cfg.stores[name]
         return self.st if os.path.abspath(path) == os.path.abspath(self.st.out) else Store(path)
@@ -114,6 +118,9 @@ class Healer:
 
     # ------------------------------------------------------------ classes
     def heal_fix(self, p):
+        if not self.in_library(p.file):
+            p.state, p.evidence["error"] = "flagged", "outside the video libraries - not touched"
+            return
         res = self.fix_process(p.file, self.fix_ctx)
         if res["result"] in ("fixed", "nothing to do"):
             if res["result"] == "fixed":

@@ -21,6 +21,10 @@
       writable = "yes";
       printable = "no";
       "valid users" = "sam";
+      # files written from the laptops stay shared with the media services (sonarr, plex, media-health)
+      "force group" = "media";
+      "create mask" = "0664";
+      "directory mask" = "2775";
     };
     music = {
       path = "/AnomalyRealm/media/music";

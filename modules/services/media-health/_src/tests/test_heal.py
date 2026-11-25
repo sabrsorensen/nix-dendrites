@@ -201,3 +201,12 @@ def test_collect_turns_check_results_and_done_splits_into_problems(env):
     found = {(os.path.basename(p.file), p.cls) for p in heal.collect(env.cfg, env.st, results)}
     assert {("a.mkv", "webvtt"), ("b.mkv", "dts_audio"), ("c.mp4", "mp4_end_hang"), ("d.mkv", "broken_no_source"),
             ("e.mkv", "hi10p"), ("Show.S01E04E05.mkv", "import_split")} <= found
+
+
+def test_fix_refuses_files_outside_the_video_libraries(env):
+    os.makedirs(env.root + "/photos/2024")
+    f = env.root + "/photos/2024/IMG_0001.mp4"
+    record(env.st, Problem(f, "mp4_end_hang", {}))
+    env.h.run(10)
+    assert env.calls["fix"] == []
+    assert load_all(env.st)[0].state == "flagged"

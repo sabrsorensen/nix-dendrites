@@ -39,6 +39,8 @@ class Config:
     governor_idle_minutes: float = 5
     theme_series: list = field(default_factory=list)
     state_dir: str = "/var/lib/media-health"
+    # the video libraries under data_root - nothing outside them is ever checked, fixed or linked
+    library_dirs: list = field(default_factory=lambda: ["tv_shows", "4k_shows", "anime", "movies", "4k_movies"])
 
 
 def _secret(env, name):

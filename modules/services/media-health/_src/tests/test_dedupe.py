@@ -27,3 +27,11 @@ def test_links_only_byte_identical_pairs(tmp_path):
     assert os.stat(lib).st_ino == os.stat(dl).st_ino
     assert os.stat(other).st_nlink == 1
     assert dedupe.candidates(cfg, set(), min_size=1000) == [(other, [root + "/downloads/completed/sonarr/B.S01E01.mkv"])]
+
+
+def test_library_roots_are_only_the_configured_video_libraries(tmp_path):
+    for d in ("tv_shows", "movies", "photos", "music", "downloads/completed"):
+        os.makedirs(tmp_path / d)
+    cfg = Config(data_root=str(tmp_path), stores={}, roots={})
+    downloads, libs = dedupe.roots(cfg)
+    assert sorted(os.path.basename(x) for x in libs) == ["movies", "tv_shows"]

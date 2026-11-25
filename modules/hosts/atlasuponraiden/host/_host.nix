@@ -54,6 +54,7 @@
         jellyfin = true;
         kosync = true;
         mealie = true;
+        mediaHealth = true;
         minecraft = true;
         moria = true;
         monitoring = true;
