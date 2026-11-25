@@ -12,7 +12,7 @@ in
     }:
     {
       options.my.host.features.smbMedia =
-        lib.mkEnableOption "AtlasUponRaiden's Samba `media` share mounted at /mnt/videos";
+        lib.mkEnableOption "AtlasUponRaiden's Samba `media` share mounted at /mnt/media";
 
       config = lib.mkIf config.my.host.features.smbMedia {
         environment.systemPackages = [ pkgs.cifs-utils ];
@@ -35,6 +35,9 @@ in
             "credentials=${config.sops.secrets.smb_media_credentials.path}"
             "uid=sam"
             "gid=sam"
+            # No directory-listing cache: files the server creates (split outputs, store records)
+            # must show up here straight away.
+            "max_cached_dirs=0"
             # Mount on first access so boot doesn't hang if the server is down.
             "x-systemd.automount"
             "noauto"

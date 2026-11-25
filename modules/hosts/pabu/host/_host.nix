@@ -23,6 +23,7 @@ in
       persistenceHome = false;
       nix-ld = true;
       smbMedia = true;
+      mediaReview = true;
 
       # Desktop
       gui = true;

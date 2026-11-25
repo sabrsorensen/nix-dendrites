@@ -18,6 +18,7 @@
       bootGardener = true;
       nix-ld = true;
       smbMedia = true;
+      mediaReview = true;
 
       # Containers
       docker = true;
