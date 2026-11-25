@@ -40,6 +40,14 @@
           default = 5;
           description = "Minutes without a Plex stream before frozen jobs resume.";
         };
+        governorFreezeOn = lib.mkOption {
+          type = lib.types.enum [
+            "video_transcode"
+            "any"
+          ];
+          default = "video_transcode";
+          description = "Pause jobs only while Plex re-encodes video (direct plays are light), or for any stream.";
+        };
         btnIndexerId = lib.mkOption {
           type = lib.types.int;
           default = 1;

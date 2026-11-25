@@ -38,6 +38,7 @@ class Config:
     jobs: int = 4
     gpu_jobs: int = 0
     governor_idle_minutes: float = 5
+    governor_freeze_on: str = "video_transcode"   # or "any"
     theme_series: list = field(default_factory=list)
     state_dir: str = "/var/lib/media-health"
     # the video libraries under data_root - nothing outside them is ever checked, fixed or linked

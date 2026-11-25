@@ -67,3 +67,15 @@ def test_failed_freeze_is_logged_but_inactive_units_are_not(tmp_path):
                  activity=lambda: ["x"], polls=1, log=lines.append)
     assert any("busy.service" in l and "pending job" in l for l in lines)
     assert not any("idle.service" in l for l in lines if "not active" in l)
+
+
+def test_direct_play_doesnt_freeze_but_a_video_transcode_does(tmp_path):
+    sc, log = fake_systemctl(tmp_path)
+    light = [{"full_title": "Moana", "video_decision": "direct play", "transcode_decision": "transcode"}]   # audio only
+    governor.run(None, ["a.service"], interval=0, idle_minutes=10, systemctl=sc, activity=lambda: light,
+                 polls=2, freeze_on="video_transcode")
+    assert "freeze a.service" not in calls(log)
+    heavy = light + [{"full_title": "Big", "video_decision": "transcode"}]
+    governor.run(None, ["a.service"], interval=0, idle_minutes=10, systemctl=sc, activity=lambda: heavy,
+                 polls=1, freeze_on="video_transcode")
+    assert "freeze a.service" in calls(log)

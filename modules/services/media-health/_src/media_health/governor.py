@@ -12,8 +12,16 @@ from .cli import command
 from .config import load
 
 
+def heavy(sessions, freeze_on):
+    """Streams that warrant pausing jobs: any stream, or only ones where Plex re-encodes video
+    (direct play / direct stream / audio-only transcodes cost the server next to nothing)."""
+    if freeze_on == "any":
+        return sessions
+    return [s for s in sessions if not isinstance(s, dict) or s.get("video_decision") == "transcode"]
+
+
 def run(cfg, units, interval=30, idle_minutes=5, systemctl="systemctl", activity=None, polls=None,
-        clock=time.time, log=print):
+        clock=time.time, log=print, freeze_on="any"):
     if activity is None:
         activity = Tautulli(cfg.tautulli_url, cfg.tautulli_key).activity
 
@@ -34,7 +42,7 @@ def run(cfg, units, interval=30, idle_minutes=5, systemctl="systemctl", activity
         while polls is None or n < polls:
             n += 1
             try:
-                sessions = activity()
+                sessions = heavy(activity(), freeze_on)
             except Exception as e:  # pylint: disable=broad-except
                 log("Tautulli unreachable ({}) - leaving jobs as they are".format(e))
                 time.sleep(interval)
@@ -59,7 +67,7 @@ def run(cfg, units, interval=30, idle_minutes=5, systemctl="systemctl", activity
 @command("governor", "freeze job units while Plex is streaming")
 def cmd_governor(args):
     cfg = load(args.config) if args.config else load()
-    run(cfg, args.units, idle_minutes=cfg.governor_idle_minutes)
+    run(cfg, args.units, idle_minutes=cfg.governor_idle_minutes, freeze_on=cfg.governor_freeze_on)
 
 
 cmd_governor.configure = lambda p: (p.add_argument("units", nargs="+"), p.add_argument("--config"))

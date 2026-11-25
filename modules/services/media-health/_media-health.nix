@@ -57,6 +57,7 @@ let
     jobs = cfg.jobs;
     gpu_jobs = cfg.gpuJobs;
     governor_idle_minutes = cfg.governorIdleMinutes;
+    governor_freeze_on = cfg.governorFreezeOn;
     theme_series = cfg.themeSeries;
     state_dir = "/var/lib/media-health";
   };
