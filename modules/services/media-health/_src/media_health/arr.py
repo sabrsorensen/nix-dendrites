@@ -3,6 +3,7 @@
 import json
 import os
 import urllib.parse
+import urllib.error
 import urllib.request
 
 from .config import missing_secret
@@ -18,8 +19,17 @@ def _request(method, url, headers=None, body=None, timeout=60):
     if data is not None:
         h["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=h, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        raw = r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")
+        try:                                   # Tautulli/*arr explain errors in their JSON body
+            j = json.loads(body)
+            body = (j.get("response") or {}).get("message") or j.get("message") or body
+        except (ValueError, AttributeError):
+            pass
+        raise RuntimeError("{} {} -> HTTP {}: {}".format(method, url.split("?")[0], e.code, str(body)[:300])) from None
     return json.loads(raw) if raw else None
 
 

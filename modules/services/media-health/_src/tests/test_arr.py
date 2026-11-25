@@ -105,3 +105,12 @@ def test_releases_for_episode(server):
     server.routes[("GET", "/api/v3/release")] = [{"guid": "g"}]
     assert Sonarr(inst(server)).releases_for_episode(41) == [{"guid": "g"}]
     assert server.calls[0]["query"] == {"episodeId": "41"}
+
+
+def test_api_errors_carry_the_server_message(server):
+    server.routes[("GET", "/api/v2")] = (400, {"response": {"result": "error", "message": "Invalid apikey", "data": {}}})
+    with pytest.raises(RuntimeError, match="Invalid apikey"):
+        Tautulli(server.url, "wrong").activity()
+    server.routes[("GET", "/api/v3/series")] = (401, {"message": "Unauthorized"})
+    with pytest.raises(RuntimeError, match="401.*Unauthorized"):
+        Sonarr(inst(server)).series()

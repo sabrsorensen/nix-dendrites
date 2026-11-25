@@ -25,8 +25,11 @@ class FakeServer:
                 if r is None:
                     self.send_response(404); self.end_headers(); return
                 data = r(q, body) if callable(r) else r
+                status = 200
+                if isinstance(data, tuple):          # (status, body) for error responses
+                    status, data = data
                 raw = json.dumps(data).encode()
-                self.send_response(200)
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()

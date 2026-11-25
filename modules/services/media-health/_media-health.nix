@@ -69,6 +69,8 @@ let
     // {
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
+      # print() straight to the journal; buffered output never shows up from a long-running service
+      environment.PYTHONUNBUFFERED = "1";
       serviceConfig = {
         User = "media-health";
         Group = "media";
@@ -183,6 +185,7 @@ in
       wants = [ "network-online.target" ];
       restartTriggers = [ pkg ];
       path = [ config.systemd.package ];
+      environment.PYTHONUNBUFFERED = "1";
       serviceConfig = {
         ExecStart = "${bin} governor ${lib.concatStringsSep " " frozen}";
         EnvironmentFile = secret;
