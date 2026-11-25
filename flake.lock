@@ -1008,11 +1008,11 @@
     "nix-secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1795646908,
-        "narHash": "sha256-Enl23lHa3n39ner2/W+CMzpXWsr/4AiRrILFP+eI/fY=",
+        "lastModified": 1795648789,
+        "narHash": "sha256-a7pWv/ih/r/JWiS/TRfv02sgy7XwvMOzoDMcug+XR8s=",
         "owner": "sabrsorensen",
         "repo": "nix-secrets",
-        "rev": "d9f2ace71975157cf1d15bc09b9901ef24f14cef",
+        "rev": "bc8848915f2bf694cb7b9430d89be01a42f2f9db",
         "type": "github"
       },
       "original": {
