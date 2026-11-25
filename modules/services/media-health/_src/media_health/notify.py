@@ -21,7 +21,7 @@ def digest(cfg, since, store=None, gotify=None):
     lines = ["{}: {}".format(label, ", ".join("{} {}".format(c, n) for c, n in sorted(counts[state].items())))
              for state, label in SECTIONS if counts.get(state)]
     text = "\n".join(lines)
-    if gotify is None and cfg.gotify_url:
+    if gotify is None and cfg.gotify_url and cfg.gotify_token:
         gotify = Gotify(cfg.gotify_url, cfg.gotify_token)
     if text and gotify:
         gotify.send("media-health daily", text, 3)

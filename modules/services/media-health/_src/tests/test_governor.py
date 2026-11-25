@@ -53,3 +53,17 @@ def test_thaws_after_idle_period(tmp_path):
                  polls=4, clock=lambda: next(clock))
     c = calls(log)
     assert c == ["thaw a.service", "freeze a.service", "thaw a.service", "thaw a.service"]
+
+
+def test_failed_freeze_is_logged_but_inactive_units_are_not(tmp_path):
+    sc = tmp_path / "systemctl"
+    sc.write_text('#!/bin/sh\ncase "$1 $2" in\n'
+                  '  "freeze busy.service") echo "Failed to freeze unit busy.service: Unit has a pending job." >&2; exit 1;;\n'
+                  '  "freeze idle.service") echo "Failed to freeze unit idle.service: Unit idle.service is not active." >&2; exit 1;;\n'
+                  'esac\n')
+    sc.chmod(0o755)
+    lines = []
+    governor.run(None, ["busy.service", "idle.service"], interval=0, idle_minutes=10, systemctl=str(sc),
+                 activity=lambda: ["x"], polls=1, log=lines.append)
+    assert any("busy.service" in l and "pending job" in l for l in lines)
+    assert not any("idle.service" in l for l in lines if "not active" in l)

@@ -17,8 +17,9 @@ class Instance:
     name: str
     kind: str          # sonarr | radarr
     url: str
-    key: str
+    key: str | None
     root_folders: list = field(default_factory=list)
+    key_env: str = ""
 
 
 @dataclass
@@ -43,11 +44,9 @@ class Config:
     library_dirs: list = field(default_factory=lambda: ["tv_shows", "4k_shows", "anime", "movies", "4k_movies"])
 
 
-def _secret(env, name):
-    v = env.get(name)
-    if not v:
-        raise ConfigError("missing secret {} (expected in the media-health environment file)".format(name))
-    return v
+def missing_secret(name):
+    return ConfigError("missing secret {} (expected in the media-health environment file; run API commands "
+                       "through the systemd units or `systemd-run -p EnvironmentFile=...`)".format(name))
 
 
 def load(path=DEFAULT_PATH, env=None):
@@ -58,11 +57,10 @@ def load(path=DEFAULT_PATH, env=None):
     except (OSError, ValueError) as e:
         raise ConfigError("can't read {}: {}".format(path, e)) from e
     instances = [Instance(name=i["name"], kind=i["kind"], url=i["url"].rstrip("/"),
-                          key=_secret(env, i["key_env"]), root_folders=i.get("root_folders", []))
+                          key=env.get(i["key_env"]) or None, root_folders=i.get("root_folders", []), key_env=i["key_env"])
                  for i in raw.get("instances", [])]
-    tautulli_url, gotify_url = raw.get("tautulli_url"), raw.get("gotify_url")
     known = set(Config.__dataclass_fields__) - {"instances", "tautulli_key", "gotify_token"}
     rest = {k: v for k, v in raw.items() if k in known}
     return Config(**rest, instances=instances,
-                  tautulli_key=_secret(env, "TAUTULLI_API_KEY") if tautulli_url else None,
-                  gotify_token=_secret(env, "GOTIFY_TOKEN") if gotify_url else None)
+                  tautulli_key=env.get("TAUTULLI_API_KEY") or None,
+                  gotify_token=env.get("GOTIFY_TOKEN") or None)

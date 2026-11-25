@@ -12,6 +12,7 @@ import argparse
 import getpass
 import json
 import os
+import queue
 import tempfile
 import threading
 import time
@@ -25,6 +26,19 @@ from media_health.store import Store
 
 from . import approvals
 from .split_review import App as SplitReview
+
+
+def in_background(win, fn, done):
+    """Run fn() off the Tk thread (store reads go over SMB) and hand its result to done() on it."""
+    q = queue.Queue(maxsize=1)
+    threading.Thread(target=lambda: q.put(fn()), daemon=True).start()
+
+    def poll():
+        try:
+            done(q.get_nowait())
+        except queue.Empty:
+            win.after(50, poll)
+    win.after(50, poll)
 
 
 class ApprovalsTab:
@@ -59,7 +73,11 @@ class ApprovalsTab:
         self.reload()
 
     def reload(self):
-        self.items = approvals.pending(self.store)
+        self.count.config(text="loading...")
+        in_background(self.win, lambda: approvals.pending(self.store), self.fill)
+
+    def fill(self, items):
+        self.items = items
         self.list.delete(*self.list.get_children())
         for n, p in enumerate(self.items):
             self.list.insert("", "end", iid=str(n), values=(p["cls"].replace("_", " "), p["file"]))
@@ -122,8 +140,8 @@ class ProblemsTab:
     COLS = (("state", "State", 130), ("cls", "Class", 130), ("priority", "Prio", 50), ("updated", "Updated", 130),
             ("file", "File", 600))
 
-    def __init__(self, parent, store):
-        self.store, self.items = store, []
+    def __init__(self, win, parent, store):
+        self.win, self.store, self.items = win, store, []
         top = ttk.Frame(parent, padding=6)
         top.pack(fill="x")
         ttk.Button(top, text="Reload", command=self.reload).pack(side="left")
@@ -140,7 +158,11 @@ class ProblemsTab:
         self.reload()
 
     def reload(self):
-        self.items = sorted(load_all(self.store), key=lambda p: (-p.priority, -p.updated))
+        self.count.config(text="loading...")
+        in_background(self.win, lambda: sorted(load_all(self.store), key=lambda p: (-p.priority, -p.updated)), self.fill)
+
+    def fill(self, items):
+        self.items = items
         self.tree.delete(*self.tree.get_children())
         for n, p in enumerate(self.items):
             self.tree.insert("", "end", iid=str(n), values=(p.state, p.cls, p.priority,
@@ -170,7 +192,7 @@ def build(win, root, out, problem_store, stores, confirm=True):
     ui = {"notebook": nb}
     ui["splits"] = SplitReview(win, root, out, parent=tabs[0], active=lambda: nb.index("current") == 0)
     ui["approvals"] = ApprovalsTab(win, tabs[1], store, stores, confirm=confirm)
-    ui["problems"] = ProblemsTab(tabs[2], store)
+    ui["problems"] = ProblemsTab(win, tabs[2], store)
     nb.bind("<<NotebookTabChanged>>", lambda _e: (ui["approvals"].reload(), ui["problems"].reload())
             if nb.index("current") else None)
     return ui

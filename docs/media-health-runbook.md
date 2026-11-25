@@ -11,7 +11,7 @@ and how to back out. Design: [superpowers/specs/2026-11-25-media-health-design.m
 | `media-health-governor` | always | freezes the job units below while anyone streams from Plex; thaws 5 min after the last stream, and on start/stop |
 | `media-health-splitter` | always | splits approved + confident multi-episode **downloads** into `downloads/split` |
 | `media-health-splitter-library` | always | splits **approved** library files into `downloads/split-library` (`my.mediaHealth.librarySplitAuto` adds confident ones) |
-| `media-health-scan` | 02:00 | scans new downloads, looks them up in Sonarr, adds the SpongeBob theme to new splits |
+| `media-health-scan` | 02:00 | scans new downloads, looks them up in Sonarr, adds the SpongeBob theme to new splits; also lists the library files Sonarr has as multi-episode and scans them for review |
 | `media-health-check` | 03:30 | health + Samsung-compatibility check of new/changed library files |
 | `media-health-monitor` | every 15 min | Tautulli history + Plex log → playback problems |
 | `media-health-heal` | every 10 min | works the problem queue: fixes, title-card-verified imports, BTN re-downloads (approval-gated in probation) |
@@ -108,11 +108,34 @@ Open **media-review → Problems** on a laptop: fixes should show `fixed`, impor
 On the laptops: `rm ~/.config/split-tool/*.json` (the keys now live only in sops).
 The scripts in `~/gen_sync/backup/scripts` and `~/libcheck` on Atlas are no longer used.
 
+## Running commands by hand
+
+Commands that only read or write files (`plan`, `scan`, `check`, `fix`, `fix undo`, `dedupe`, `theme`) work as the
+service user without secrets: `sudo -u media-health media-health ...`. Commands that call Sonarr/Radarr/Tautulli
+(`episodes`, `library-list`, `heal`, `monitor`, `digest`) need the sops environment - start the unit
+(`systemctl start media-health-heal`) or use
+
+```sh
+systemd-run --pty --wait -p User=media-health -p Group=media -p UMask=0002 \
+  -p EnvironmentFile=/run/secrets/media-health_env media-health episodes --store library --list FILE
+```
+
+## Frozen units
+
+While someone streams, the governor freezes the job units, and systemd refuses to stop or restart a frozen unit.
+Deploys that change the package restart the governor first (it thaws everything as it exits). For anything else -
+deploying a config-only change mid-stream, or stopping a job by hand - stop the governor first:
+`systemctl stop media-health-governor` (thaws), do the work, `systemctl start media-health-governor`.
+
 ## Day to day
 
 - **Approve imports / re-downloads**: media-review → Approvals → *Show title cards* → Approve / Reject.
 - **Review uncertain splits**: media-review → Splits (as before; the splitter service picks decisions up).
-- **Split library files**: `sudo -u media-health media-health scan --store library --list FILE` then review in Splits (store *library*).
+- **Split library files**: the nightly scan queues every multi-episode file Sonarr knows about; review them with
+  `media-review --store library` (Splits tab). Approved ones are split by `media-health-splitter-library`, then
+  imported through Approvals.
+- **Title card couldn't be read**: the import shows up in Approvals - *Show title cards*, check the frames, approve or reject.
+- **Title card shows a different episode**: the problem is `flagged` (Problems tab); re-review that file's split in Splits.
 - **Undo a fix**: `sudo -u media-health media-health fix undo /AnomalyRealm/media/...` (lossless fixes are rebuilt;
   remuxes/re-encodes restore the original from the trash for 14 days).
 - **Hardlink de-duplication** (manual): `sudo -u media-health media-health dedupe --plan`, then without `--plan`.
@@ -122,7 +145,8 @@ The scripts in `~/gen_sync/backup/scripts` and `~/libcheck` on Atlas are no long
 ## Backing out
 
 ```sh
-systemctl stop 'media-health-*'          # the governor thaws everything as it stops
+systemctl stop media-health-governor      # thaws everything first - frozen units can't be stopped
+systemctl stop 'media-health-*'
 ```
 
 Set `my.host.services.mediaHealth = false;` and deploy. The stores are unchanged and still work with the old scripts.

@@ -34,11 +34,19 @@ def test_load_merges_env_secrets(tmp_path):
     assert cfg.probation is True and cfg.btn_indexer_id == 1
 
 
-def test_missing_secret_raises_config_error_naming_it(tmp_path):
+def test_missing_secret_only_fails_when_that_api_is_used(tmp_path):
+    from media_health.arr import Radarr, Sonarr
     env = dict(SECRETS)
     del env["RADARR4K_API_KEY"]
+    cfg = load(write(tmp_path, ATLAS), env=env)          # plan/scan/fix/undo work without the secrets
     with pytest.raises(ConfigError, match="RADARR4K_API_KEY"):
-        load(write(tmp_path, ATLAS), env=env)
+        Radarr(cfg.instances[1]).rescan_movie(1)
+    assert Sonarr(cfg.instances[0]).inst.key == "s"
+
+
+def test_commands_load_without_any_secrets(tmp_path):
+    cfg = load(write(tmp_path, ATLAS), env={})
+    assert cfg.tautulli_key is None and [i.key for i in cfg.instances] == [None, None]
 
 
 def test_workstation_config_without_urls_needs_no_secrets(tmp_path):

@@ -181,7 +181,7 @@ def test_purge_trash_removes_old_originals(tmp_path):
     for p in (old, new):
         p.parent.mkdir(parents=True)
         p.write_text("x")
-    os.utime(old, (time.time() - 20 * DAY,) * 2)
+    os.utime(old.parent, (time.time() - 20 * DAY,) * 2)     # trashed 20 days ago (the per-file dir)
     heal.purge_trash(str(tmp_path), days=14)
     assert not old.exists() and new.exists()
 
@@ -197,7 +197,7 @@ def test_collect_turns_check_results_and_done_splits_into_problems(env):
         {"path": lib + "e.mkv", "problems": [], "issues": ["10-bit H.264 (most TVs can't decode)"], "container": "mkv",
          "streams": [["video", "h264"], ["audio", "aac"]]},
     ]
-    split_problem(env)
+    env.st.delete("problems", split_problem(env).key)       # the split is finished but not yet a problem
     found = {(os.path.basename(p.file), p.cls) for p in heal.collect(env.cfg, env.st, results)}
     assert {("a.mkv", "webvtt"), ("b.mkv", "dts_audio"), ("c.mp4", "mp4_end_hang"), ("d.mkv", "broken_no_source"),
             ("e.mkv", "hi10p"), ("Show.S01E04E05.mkv", "import_split")} <= found
@@ -210,3 +210,51 @@ def test_fix_refuses_files_outside_the_video_libraries(env):
     env.h.run(10)
     assert env.calls["fix"] == []
     assert load_all(env.st)[0].state == "flagged"
+
+
+def test_purge_keeps_an_old_file_that_was_just_trashed(tmp_path):
+    f = tmp_path / "trash" / "k" / "x.mp4"
+    f.parent.mkdir(parents=True)
+    f.write_text("x")
+    os.utime(f, (time.time() - 365 * DAY,) * 2)       # the library file itself is a year old
+    heal.purge_trash(str(tmp_path), days=14)
+    assert f.exists()
+
+
+def test_waiting_approvals_dont_starve_the_queue(env):
+    for i in range(20):
+        record(env.st, Problem(env.root + "/tv_shows/Show/Season 1/Show - S01E{:02d}.mkv".format(i + 1), "broken_no_source",
+                               {}, created=i + 1))
+    env.h.run(20)
+    f = env.root + "/movies/M (2020)/M.mkv"
+    record(env.st, Problem(f, "dts_audio", {}, created=100))
+    env.h.run(20)
+    assert env.calls["fix"] == [f]
+
+
+def test_unreadable_title_card_goes_to_a_human_not_a_dead_end(env):
+    env.cfg.probation = False
+    p = split_problem(env)
+    env.verdicts["Show.S01E05.mkv"] = {"verdict": "unreadable", "best": None, "read": ""}
+    env.h.run(10)
+    q = load_all(env.st)[0]
+    assert q.state == "awaiting_approval" and q.evidence["cards"] == {"unreadable": ["Show.S01E05.mkv"]}
+    assert not any(c[0] == "manual_import" for c in env.son.calls)
+    env.st.put("approvals", p.key, {"rel": p.key, "decision": "approve", "by": "sam", "at": 1})
+    env.h.run(10)
+    assert [c[0] for c in env.son.calls].count("manual_import") == 1
+    assert load_all(env.st)[0].state == "fixed"
+
+
+def test_collect_skips_splits_whose_parts_are_gone(env):
+    split_problem(env)
+    env.st.delete("problems", "import_split:" + env.root + "/tv_shows/Show/Season 1/Show.S01E04E05.mkv")
+    os.remove(env.cfg.stores["library"] + "/tv_shows/Show/Season 1/Show.S01E05.mkv")   # imported by hand long ago
+    assert [p for p in heal.collect(env.cfg, env.st, []) if p.cls == "import_split"] == []
+
+
+def test_collect_doesnt_rewrite_unchanged_open_problems(env):
+    row = {"path": env.root + "/tv_shows/Show/Season 1/b.mkv", "mtime": 5, "problems": [], "issues": [],
+           "container": "mkv", "streams": [["video", "h264"], ["audio", "dts"]]}
+    assert len(heal.collect(env.cfg, env.st, [row])) == 1
+    assert heal.collect(env.cfg, env.st, [row]) == []

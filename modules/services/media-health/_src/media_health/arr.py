@@ -5,6 +5,8 @@ import os
 import urllib.parse
 import urllib.request
 
+from .config import missing_secret
+
 
 class GrabRefused(Exception):
     """A release from a non-preferred indexer was offered without allow_fallback."""
@@ -37,6 +39,8 @@ class _Arr:
         self.inst = instance
 
     def call(self, method, path, body=None, **query):
+        if not self.inst.key:
+            raise missing_secret(self.inst.key_env or self.inst.name)
         url = self.inst.url + "/api/v3/" + path + ("?" + urllib.parse.urlencode(query) if query else "")
         return _request(method, url, {"X-Api-Key": self.inst.key}, body)
 
@@ -126,6 +130,8 @@ class Radarr(_Arr):
 
 class Tautulli:
     def __init__(self, url, key, page=500):
+        if not key:
+            raise missing_secret("TAUTULLI_API_KEY")
         self.url, self.key, self.page = url.rstrip("/"), key, page
 
     def call(self, cmd, **params):
@@ -160,6 +166,8 @@ class Tautulli:
 
 class Gotify:
     def __init__(self, url, token):
+        if not token:
+            raise missing_secret("GOTIFY_TOKEN")
         self.url, self.token = url.rstrip("/"), token
 
     def send(self, title, message, priority=5):

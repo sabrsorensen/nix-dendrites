@@ -10,7 +10,7 @@ import threading
 import time
 
 from . import media
-from .arr import Sonarr
+from .arr import Sonarr, instance_for_path
 from .cli import command
 from .config import load
 from .names import output_names, parse_name, series_key
@@ -107,8 +107,17 @@ def episodes(cfg, store_name, refresh=False, list_file=None, log=print):
     meta = store.sonarr()
     rels = [r for r in rels_for(root, list_file) if refresh or r not in meta]
 
+    for c in clients:
+        if not c.inst.root_folders:
+            try:
+                c.inst.root_folders = c.root_folders()
+            except Exception:  # pylint: disable=broad-except
+                pass
+
     def lookup(rel):
-        for c in clients:
+        # the instance whose root folder holds the file first (a 4K series may exist in both)
+        owner = instance_for_path(os.path.join(root, rel), [c.inst for c in clients])
+        for c in sorted(clients, key=lambda c: c.inst is not owner):
             p = c.parse(os.path.basename(rel))
             if p.get("series"):
                 return c, p["series"]["id"], p["series"]["title"]
@@ -161,6 +170,33 @@ def episodes(cfg, store_name, refresh=False, list_file=None, log=print):
     store.write_sonarr(meta)
     log("{} files looked up, {} series".format(len(looked), len(series)))
     return meta
+
+
+def multi_episode_library_files(cfg, clients):
+    """Library files Sonarr has mapped to 2+ episodes (imported multi-episode packs), relative to the
+    library root - the input for `scan --store library`."""
+    root = cfg.roots["library"].rstrip("/") + "/"
+    out = set()
+    for c in clients:
+        for s in c.series():
+            for e in c.episodes(s["id"]):
+                if e.get("file_eps", 0) >= 2 and (e.get("file") or "").startswith(root):
+                    out.add(e["file"][len(root):])
+    return sorted(out)
+
+
+@command("library-list", "write the multi-episode library files Sonarr knows about to a list file")
+def cmd_library_list(args):
+    cfg = _cfg(args)
+    rels = multi_episode_library_files(cfg, [Sonarr(i, cfg.btn_indexer_id) for i in cfg.instances if i.kind == "sonarr"])
+    out = args.out or os.path.join(cfg.state_dir, "library-multi.txt")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        f.write("".join(r + "\n" for r in rels))
+    print("{} multi-episode library files -> {}".format(len(rels), out))
+
+
+cmd_library_list.configure = lambda p: (p.add_argument("--out"), p.add_argument("--config"))
 
 
 # ---------------------------------------------------------------- analysis

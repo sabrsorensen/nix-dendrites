@@ -136,3 +136,15 @@ def test_nothing_to_do_leaves_file_alone(tmp_path, ctx):
     digest = sha(p)
     assert fix.process(p, ctx)["result"] == "nothing to do" and sha(p) == digest
     assert json.loads(open(ctx.log).read().splitlines()[-1])["result"] == "nothing to do" if os.path.exists(ctx.log) else True
+
+
+def test_remux_original_survives_the_trash_purge(tmp_path, ctx):
+    from media_health import heal
+    p = str(tmp_path / "Old.S01E01.mp4")
+    ff(*VIDEO, *TONE, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", p)
+    year_ago = os.stat(p).st_mtime - 365 * 86400
+    os.utime(p, (year_ago, year_ago))
+    assert fix.process(p, ctx)["result"] == "fixed"
+    heal.purge_trash(ctx.stage, days=14)
+    fix.undo(str(tmp_path / "Old.S01E01.mkv"), ctx)
+    assert os.path.exists(p)

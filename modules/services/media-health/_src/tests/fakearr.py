@@ -77,3 +77,15 @@ class FakeGotify:
 
     def send(self, title, message, priority=5):
         self.sent.append((title, message, priority))
+
+
+def add_series(fake, series):
+    """series: {id: [episode dicts]} for library-wide queries."""
+    fake.all_series = series
+    fake.series = lambda: [{"id": sid} for sid in series]
+    real = fake.episodes
+
+    def episodes(sid):
+        fake.eps = series[sid]
+        return real(sid)
+    fake.episodes = episodes

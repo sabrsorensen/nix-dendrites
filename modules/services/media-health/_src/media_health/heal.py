@@ -12,6 +12,7 @@ playback_unknown      flagged + Gotify                                          
 
 import os
 import re
+import shutil
 import tempfile
 import time
 
@@ -53,16 +54,16 @@ def order(problems, recent_failures, watched_series):
 
 
 def purge_trash(stage, days=14):
-    """Originals kept by remux/HEVC fixes, once nobody has asked for them back."""
+    """Originals kept by remux/HEVC fixes, 14 days after they were trashed. Age comes from the per-file
+    trash folder (touched when the original is linked in), never the file: a hardlink keeps its old mtime."""
     trash = os.path.join(stage, "trash")
+    if not os.path.isdir(trash):
+        return
     cutoff = time.time() - days * 86400
-    for d, _dirs, files in os.walk(trash, topdown=False):
-        for f in files:
-            p = os.path.join(d, f)
-            if os.stat(p).st_mtime < cutoff:
-                os.remove(p)
-        if d != trash and not os.listdir(d):
-            os.rmdir(d)
+    for name in os.listdir(trash):
+        d = os.path.join(trash, name)
+        if os.path.isdir(d) and os.stat(d).st_mtime < cutoff:
+            shutil.rmtree(d)
 
 
 class Healer:
@@ -148,27 +149,31 @@ class Healer:
         if len(parts) != len(targets) or any(t not in by_num for t in targets):
             p.state, p.evidence["error"] = "flagged", "split parts don't map onto Sonarr episodes"
             return
-        if p.evidence.get("cards") != "ok":
+        g = self.gate(p)
+        if g == "rejected":
+            p.state = "rejected"
+            return
+        if p.evidence.get("cards") != "ok" and g != "go":
             titles = [e["title"] for e in eps]
             bad = {}
             for k, (part, t) in enumerate(zip(parts, targets)):
                 r = self.verify(part, by_num[t]["title"], titles, start=done.get("theme_added", 0.0) if k else 0.0)
                 if r["verdict"] != "match":
                     bad.setdefault(r["verdict"], []).append(os.path.basename(part))
-            if bad:
+            if bad.get("mismatch"):           # a different episode: back to review in the Splits tab
                 p.state, p.evidence["cards"] = "flagged", bad
                 return
+            if bad:                           # card couldn't be read: a human looks at the frames
+                p.state, p.evidence["cards"] = "awaiting_approval", bad
+                self.notify(p, "media-health: check title cards",
+                            "{}: couldn't read the title card of {}".format(os.path.basename(rel), ", ".join(bad["unreadable"])))
+                return
             p.evidence["cards"] = "ok"
-        if self.cfg.probation:
-            g = self.gate(p)
-            if g == "rejected":
-                p.state = "rejected"
-                return
-            if g == "wait":
-                p.state = "awaiting_approval"
-                self.notify(p, "media-health: approval needed",
-                            "Import {} as {}".format(os.path.basename(rel), ", ".join("S{:02d}E{:02d}".format(*t) for t in targets)))
-                return
+        if self.cfg.probation and g != "go":
+            p.state = "awaiting_approval"
+            self.notify(p, "media-health: approval needed",
+                        "Import {} as {}".format(os.path.basename(rel), ", ".join("S{:02d}E{:02d}".format(*t) for t in targets)))
+            return
         old_ids = {by_num[t]["file_id"] for t in targets if by_num[t].get("file_id")}
         files = []
         for part, t in zip(parts, targets):
@@ -247,7 +252,9 @@ class Healer:
         problems = load_all(self.st)
         if recent_failures is None:
             recent_failures = {q.file for q in problems if q.evidence.get("playback_failure_at", 0) > self.now() - WEEK}
-        todo = order([q for q in problems if q.state in ACTIVE], recent_failures, watched_series)[:max_items]
+        # items still waiting for a human take no slot, or 20 of them would stop all healing
+        ready = [q for q in problems if q.state in ACTIVE and not (q.state == "awaiting_approval" and self.gate(q) == "wait")]
+        todo = order(ready, recent_failures, watched_series)[:max_items]
         handlers = {"import_split": self.heal_import, "wrong_episode": self.heal_import,
                     "broken_no_source": self.heal_redownload, "paired_pack": self.heal_paired_pack}
         done = []
@@ -269,7 +276,7 @@ class Healer:
 
 def _unchanged(store, problem, mtime):
     old = store.get("problems", problem.key)
-    return old and old["state"] not in ACTIVE and old.get("evidence", {}).get("mtime") == mtime
+    return bool(old) and old.get("evidence", {}).get("mtime") == mtime
 
 
 def collect(cfg, store, results):
@@ -297,7 +304,8 @@ def collect(cfg, store, results):
     for name, out in cfg.stores.items():
         st = store if os.path.abspath(out) == os.path.abspath(store.out) else Store(out)
         for rel, d in st.all("done").items():
-            if d.get("outputs") and "error" not in d and not d.get("imported"):
+            if d.get("outputs") and "error" not in d and not d.get("imported") and \
+                    all(os.path.exists(os.path.join(st.out, o)) for o in d["outputs"]):   # gone = imported by hand
                 p = Problem(os.path.join(cfg.roots[name], rel), "import_split", {"store": name, "rel": rel, "mtime": d.get("at")})
                 if not _unchanged(store, p, d.get("at")):
                     found.append(record(store, p))
@@ -316,11 +324,11 @@ def watched_series(tautulli, days=30, now=time.time):
 def run_once(cfg, max_items=20, log=print):
     store = Store(cfg.stores.get("library") or next(iter(cfg.stores.values())))
     clients = [Sonarr(i, cfg.btn_indexer_id) if i.kind == "sonarr" else Radarr(i) for i in cfg.instances]
-    gotify = Gotify(cfg.gotify_url, cfg.gotify_token) if cfg.gotify_url else None
+    gotify = Gotify(cfg.gotify_url, cfg.gotify_token) if cfg.gotify_url and cfg.gotify_token else None
     ctx = fix.context(cfg)
     collect(cfg, store, latest(os.path.join(cfg.state_dir, "check.jsonl")).values())
     watched = set()
-    if cfg.tautulli_url:
+    if cfg.tautulli_url and cfg.tautulli_key:
         try:
             watched = watched_series(Tautulli(cfg.tautulli_url, cfg.tautulli_key))
         except Exception as e:  # pylint: disable=broad-except

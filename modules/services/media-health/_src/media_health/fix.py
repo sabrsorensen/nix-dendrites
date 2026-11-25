@@ -295,6 +295,7 @@ def install(plan, fixed, work, ctx):
         os.makedirs(trash, exist_ok=True)
         undo["trash"] = os.path.join(trash, os.path.basename(src))
         os.link(src, undo["trash"])                 # keep the original bytes (no copy)
+        os.utime(trash)                             # the purge clock starts now
     with open(os.path.join(ctx.undo_dir, _key(new_path) + ".json"), "w") as f:
         json.dump(undo, f, indent=1)
     os.replace(fixed, new_path)

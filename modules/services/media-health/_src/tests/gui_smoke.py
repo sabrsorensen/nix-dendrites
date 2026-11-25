@@ -18,6 +18,15 @@ st = Store(out)
 Problem("/m/tv_shows/Show/Season 1/Show.S01E04E05.mkv", "import_split", {"store": "downloads", "rel": "x.mkv"},
         state="awaiting_approval").save(st)
 Problem("/m/movies/M/m.mkv", "dts_audio", {}, state="fixed").save(st)
+def pump(cond, seconds=10):
+    import time
+    t0 = time.time()
+    while not cond() and time.time() - t0 < seconds:
+        win.update()
+        time.sleep(0.02)
+    assert cond()
+
+
 win = tk.Tk()
 ui = build(win, src, out, out, {"downloads": out}, confirm=False)
 win.update()
@@ -26,16 +35,15 @@ for i in (1, 2, 0, 1):
     nb.select(i)
     win.update()
 ap = ui["approvals"]
-assert len(ap.items) == 1, ap.items
+pump(lambda: len(ap.items) == 1)
 ap.list.selection_set("0")
 win.update()
 ap.decide("approve")
 win.update()
 rec = st.get("approvals", "import_split:/m/tv_shows/Show/Season 1/Show.S01E04E05.mkv")
 assert rec and rec["decision"] == "approve", rec
-assert ap.items == []
+pump(lambda: ap.items == [])
 nb.select(2)
-win.update()
-assert len(ui["problems"].items) == 2
+pump(lambda: len(ui["problems"].items) == 2)
 win.destroy()
 print("GUI smoke OK", tmp)

@@ -19,7 +19,9 @@ def run(cfg, units, interval=30, idle_minutes=5, systemctl="systemctl", activity
 
     def all_units(verb):
         for u in units:
-            subprocess.run([systemctl, verb, u], capture_output=True)
+            p = subprocess.run([systemctl, verb, u], capture_output=True, text=True)
+            if p.returncode and "not active" not in p.stderr and "not loaded" not in p.stderr:
+                log("{} {} failed: {}".format(verb, u, p.stderr.strip()[-200:]))
 
     def stop(*_):
         raise SystemExit(0)
