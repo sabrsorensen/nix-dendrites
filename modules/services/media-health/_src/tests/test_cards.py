@@ -57,3 +57,31 @@ def test_contact_sheet_writes_an_image(tmp_path):
     out = str(tmp_path / "sheet.png")
     cards.contact_sheet([(p, 3.0), (p, 7.0)], out)
     assert os.path.getsize(out) > 0
+
+
+# real Tesseract output from the 2026-11-25 heal run (all were wrongly called mismatches)
+ABBY = ["Bozzly and the Missing Pill Bug", "A Princess and the Peepers", "Grumbles Family Reunion", "Hatching the Plan"]
+RUBBLE = ["The Crew Builds a Surf Bridge", "The Crew Builds a Bridge", "The Crew Builds a Skate Park"]
+SPONGEBOB = ["Friendiversary", "Karen 2.0", "Mandatory Music", "Glove World R.I.P.", "F.U.N.", "MuscleBob BuffPants"]
+
+
+def test_ocr_noise_sharing_filler_words_is_unreadable_not_a_mismatch():
+    assert cards.judge("20y and the rl (U 1 @1 N cllGue D ~— 2a 0 /b | Lo A< A G | 20y and the",
+                       "Bozzly and the Missing Pill Bug", ABBY)["verdict"] == "unreadable"
+    assert cards.judge("® nicxelodeon | ® nickelodeon || LI B 5 5 3 L 5 5 B, N N 1N N v Lo ! -",
+                       "Friendiversary", SPONGEBOB)["verdict"] == "unreadable"
+    assert cards.judge("-y == —— 13 L = L N i sy b, N == N N ‘n", "MuscleBob BuffPants", SPONGEBOB)["verdict"] == "unreadable"
+
+
+def test_partial_read_of_the_expected_title_is_a_match():
+    r = cards.judge("p77” \" £ CB rl”’ < A\\ VTV T TITIIIIS BUILDS A SUBE' BRIDGE T ITITIITIT",
+                    "The Crew Builds a Surf Bridge", RUBBLE)
+    assert r["verdict"] == "match"
+
+
+def test_a_clearly_different_title_is_a_mismatch():
+    r = cards.judge("THE CREW BUILDS A SKATE PARK written by", "The Crew Builds a Surf Bridge", RUBBLE)
+    assert r["verdict"] == "mismatch" and r["best"] == "The Crew Builds a Skate Park"
+    r = cards.judge("Shutter Monkey | Written by LAZAR SARIC", "The Great Monkey Detective",
+                    ["Shutter Monkey", "The Great Monkey Detective", "Hamster Cam"])
+    assert r["verdict"] == "mismatch" and r["best"] == "Shutter Monkey"

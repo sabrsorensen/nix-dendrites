@@ -67,39 +67,59 @@ def contact_sheet(rows, out_png):
     return out_png
 
 
-def best_title(text, titles, threshold=0.6):
-    """The title whose words are best covered by the OCR text, or None."""
+FILLER = {"the", "a", "an", "and", "of", "to", "in", "on", "for", "with", "at", "by", "from", "is", "it", "its",
+          "vs", "or", "s", "my", "your", "his", "her"}
+
+
+def _significant(title):
+    w = [x for x in words(title) if x not in FILLER and len(x) >= 3]
+    return w or ["".join(words(title))]          # "F.U.N." -> ["fun"]
+
+
+def judge(text, expected, titles):
+    """OCR text of a title card -> {verdict, best}.
+    match:      at least half of the expected title's distinctive words are there, and no other
+                title is read more completely
+    mismatch:   another title is read (almost) completely, with more words than the expected one
+    unreadable: everything else - noise sharing a word or two with some title is not evidence"""
     seen = set(words(text))
-    scored = []
-    for title in titles:
-        tw = words(title)
-        if tw:
-            hit = sum(1 for w in tw if w in seen)
-            scored.append((hit / len(tw), hit, title))
-    scored.sort(reverse=True)
-    return scored[0][2] if scored and scored[0][0] >= threshold else None
+
+    def hits(title):
+        sig = _significant(title)
+        n = sum(1 for w in sig if w in seen)
+        return n, n / len(sig), sig
+    e_n, e_score, _ = hits(expected)
+    rivals = []
+    for t in titles:
+        if t == expected:
+            continue
+        n, score, sig = hits(t)
+        if score >= 0.8 and n > e_n and (n >= 2 or (len(sig) == 1 and len(sig[0]) >= 6)):
+            rivals.append((score, n, t))
+    if rivals:
+        return {"verdict": "mismatch", "best": max(rivals)[2]}
+    if e_n and e_score >= 0.5:
+        return {"verdict": "match", "best": expected}
+    return {"verdict": "unreadable", "best": None}
 
 
 def verify_part(part_path, expected_title, series_titles, start=0.0, window=90):
     """Read the title card in the first `window` s after `start` (the end of a prepended theme).
     -> {verdict: match|mismatch|unreadable, read, best}"""
     titles = list(dict.fromkeys(list(series_titles) + [expected_title]))
-    reads, best = [], None
+    reads = []
     with tempfile.TemporaryDirectory() as tmp:
-        for k, (t, d) in enumerate(freezes(part_path, start, window)):
+        for n, (t, d) in enumerate(freezes(part_path, start, window)):
             if not 1.2 <= d <= 12:
                 continue
-            img = frame(part_path, t + min(0.4, d / 2), os.path.join(tmp, "{}.png".format(k)))
+            img = frame(part_path, t + min(0.4, d / 2), os.path.join(tmp, "{}.png".format(n)))
             if not img:
                 continue
             text = ocr(img)
-            if text:
-                reads.append(text)
-            found = best_title(text, titles)
-            if found:
-                best = found
-                break
-    read = " || ".join(reads)
-    if best is None:
-        return {"verdict": "unreadable", "read": read, "best": None}
-    return {"verdict": "match" if best == expected_title else "mismatch", "read": read, "best": best}
+            if not text:
+                continue
+            reads.append(text)
+            r = judge(text, expected_title, titles)
+            if r["verdict"] != "unreadable":           # the first card that says something decides
+                return dict(r, read=" || ".join(reads))
+    return {"verdict": "unreadable", "read": " || ".join(reads), "best": None}
