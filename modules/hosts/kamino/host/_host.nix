@@ -42,7 +42,6 @@
       zed = true;
       vscode = false;
       claude = true;
-      personalMcp = true;
       stm32 = true;
 
       # Personal apps and storage

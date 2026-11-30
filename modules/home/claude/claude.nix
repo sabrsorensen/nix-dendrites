@@ -8,7 +8,10 @@ let
     {
       options.my.features.claude = lib.mkEnableOption "Claude Code";
     };
-  codeModule = import ./_claude-code.nix { inherit inputs; };
+  localDomain = builtins.replaceStrings [ "\n" ] [ "" ] (
+    builtins.readFile "${inputs.nix-secrets}/domain.txt"
+  );
+  codeModule = import ./_claude-code.nix { inherit inputs localDomain; };
   homeModules = [
     homeModule
   ]

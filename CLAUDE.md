@@ -94,8 +94,7 @@ my.host = {
 Module authors read `my.host.is.*` (derived booleans) for broad
 classification, `my.host.features.*` / `my.host.services.*` for concrete
 activation. Avoid host-name checks except for genuine hardware-edge facts.
-Some aggregate features (`features.gui`, `features.decky`, `personalMcp`,
-`impermanence`) set component defaults via `lib.mkDefault`; components still
+Some aggregate features (`features.gui`, `features.decky`, `impermanence`) set component defaults via `lib.mkDefault`; components still
 gate on their own narrow feature flag so a host can override one piece.
 
 `features.docker` and `features.podman` are intentionally separate — no

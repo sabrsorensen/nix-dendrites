@@ -130,8 +130,7 @@ the component feature they implement. For example, `features.gui` defaults on
 components such as `audio`, `appimage`, `desktop`, `firefox`, `konsole`,
 `plymouth`, and `wayland`, while `features.decky` defaults on `deckyLoader`,
 `deckyCatalog`, and `deckyPlugins`. The same pattern applies to aggregate
-personal profile and persistence flags such as `personalMcp` and
-`impermanence`. Keep unrelated clients separate: the Atuin client is selected
+persistence flags such as `impermanence`. Keep unrelated clients separate: the Atuin client is selected
 by `features.atuin`, while the Atuin sync server is selected by
 `services.atuinServer`. A host can keep the aggregate enabled and disable or
 force-enable a component when needed.
@@ -346,9 +345,11 @@ names themselves. The shared default is `sam` everywhere except WSL, where it is
 `ssorensen`; host facts may override those values if a future host needs a
 different primary Home Manager account.
 
-- Personal MCP clients use the explicit `features.personalMcp` opt-in rather
-  than a form-factor heuristic. WSL therefore retains only its separately
-  declared work MCP configuration.
+- Claude Code's own MCP servers (Arr, Context7, GitHub) are declared in
+  `programs.claude-code.mcpServers` (modules/home/claude/_claude-code.nix), so
+  they follow `features.claude`; `enableMcpIntegration` adds the shared
+  `programs.mcp` servers (mcpCommon), with Claude Code's entries taking
+  precedence. WSL keeps its separately declared work MCP configuration.
 
 Do not create a separate architecture layer merely because a machine has a
 special integration stack.

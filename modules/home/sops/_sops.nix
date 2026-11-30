@@ -15,6 +15,7 @@
   // lib.optionalAttrs isManagedPersonal {
     defaultSopsFile = "${inputs.nix-secrets}/secrets.yaml";
     secrets = {
+      arr_mcp_token = { };
       context7_api_key = { };
       github_nixos_mcp_token = { };
     };

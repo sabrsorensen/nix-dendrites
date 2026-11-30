@@ -38,6 +38,7 @@
         ankerctl = true;
         airsonic = true;
         apprise = true;
+        arrMcp = true;
         arrSync = true;
         attic = true;
         autobrr = true;

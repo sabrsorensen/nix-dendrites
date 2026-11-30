@@ -40,7 +40,6 @@
       zed = true;
       vscode = false;
       claude = true;
-      personalMcp = true;
 
       # Personal apps and storage
       bitwarden = true;

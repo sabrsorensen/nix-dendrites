@@ -1,7 +1,6 @@
-{ ... }:
+{ inputs, ... }:
 let
   commonModule = import ./_mcp.nix;
-  personalModule = import ./_mcp-personal.nix;
   workModule = import ./_mcp-work.nix;
   homeModule =
     {
@@ -13,15 +12,11 @@ let
     {
       options.my.features = {
         mcpCommon = lib.mkEnableOption "common MCP clients";
-        personalMcp = lib.mkEnableOption "personal MCP clients";
         workMcp = lib.mkEnableOption "work MCP clients";
       };
       config = lib.mkMerge [
         (lib.mkIf config.my.features.mcpCommon (commonModule {
-          inherit lib;
-        }))
-        (lib.mkIf config.my.features.personalMcp (personalModule {
-          inherit pkgs;
+          inherit lib pkgs;
         }))
         (lib.mkIf config.my.features.workMcp (workModule { }))
       ];
@@ -36,7 +31,6 @@ in
     {
       options.my.host.features = {
         mcpCommon = lib.mkEnableOption "common MCP client profile";
-        personalMcp = lib.mkEnableOption "Sam's personal MCP client profile";
       };
     };
 }

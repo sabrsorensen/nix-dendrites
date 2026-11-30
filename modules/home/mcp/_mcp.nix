@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 {
   programs.mcp = {
     enable = true;
@@ -7,17 +7,10 @@
         url = "https://mcp.context7.com/mcp";
         headers.CONTEXT7_API_KEY = "{env:CONTEXT7_API_KEY}";
       };
-      GitHub = lib.mkDefault {
-        url = "https://api.githubcopilot.com/mcp";
-        headers.Authorization = "Bearer \${env:GITHUB_NIXOS_MCP_TOKEN}";
-      };
+      # The packaged binary, not `nix run github:utensils/mcp-nixos`: building on first
+      # start outlasted Claude Code's 30 s MCP connection timeout.
       NixOS = {
-        command = "nix";
-        args = [
-          "run"
-          "github:utensils/mcp-nixos"
-          "--"
-        ];
+        command = lib.getExe pkgs.mcp-nixos;
         startup_timeout_sec = 300;
       };
     };

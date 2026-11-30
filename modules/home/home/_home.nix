@@ -58,7 +58,6 @@
           "nix-index" = true;
           sonos = host.features.sonos;
           office = host.features.office;
-          personalMcp = host.features.personalMcp;
           persistence = host.features.persistenceHome;
           sops = host.platform != "wsl";
           starship = true;

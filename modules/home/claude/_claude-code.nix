@@ -1,4 +1,4 @@
-{ inputs }:
+{ inputs, localDomain }:
 {
   config,
   lib,
@@ -16,6 +16,14 @@ let
       '')
       (
         builtins.filter (secret: secret.path != null) [
+          {
+            name = "ARR_MCP_TOKEN";
+            path = lib.attrByPath [ "sops" "secrets" "arr_mcp_token" "path" ] null config;
+          }
+          {
+            name = "GITHUB_NIXOS_MCP_TOKEN";
+            path = lib.attrByPath [ "sops" "secrets" "github_nixos_mcp_token" "path" ] null config;
+          }
           {
             name = "CONTEXT7_API_KEY";
             path = lib.attrByPath [ "sops" "secrets" "context7_api_key" "path" ] null config;
@@ -76,6 +84,30 @@ in
     programs.claude-code = {
       enable = true;
       package = wrappedClaude;
+      enableMcpIntegration = true;
+      mcpServers = {
+        # Self-hosted arr-mcp on AtlasUponRaiden (modules/services/arr-mcp); the bearer
+        # token is created on its Access page. Claude Code is the only client, and it
+        # expands ${VAR} (not ${env:VAR}) in headers from its environment, where the
+        # wrapper in modules/home/claude/_claude-code.nix exports ARR_MCP_TOKEN.
+        Arr = {
+          type = "http";
+          url = "https://arr-mcp.${localDomain}/mcp";
+          headers.Authorization = "Bearer \${ARR_MCP_TOKEN}";
+        };
+        Context7 = {
+          type = "http";
+          url = "https://mcp.context7.com/mcp";
+          headers.CONTEXT7_API_KEY = "\${CONTEXT7_API_KEY}";
+        };
+        # Claude Code is the only GitHub MCP client; it expands ${VAR} (not ${env:VAR}) in headers
+        # from its environment, where the wrapper in modules/home/claude/_claude-code.nix exports the token.
+        GitHub = {
+          type = "http";
+          url = "https://api.githubcopilot.com/mcp";
+          headers.Authorization = "Bearer \${GITHUB_NIXOS_MCP_TOKEN}";
+        };
+      };
       plugins.context-mode = inputs.context-mode;
       # Superpowers agentic-skills framework (github:obra/superpowers),
       # installed as a personal plugin. The repo ships a

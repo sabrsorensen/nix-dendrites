@@ -48,10 +48,6 @@ lib.mkMerge [
     };
   })
 
-  (lib.mkIf config.my.host.features.personalMcp {
-    my.host.features.mcpCommon = lib.mkDefault true;
-  })
-
   # Common MCP clients are part of the interactive workstation profile. Keep
   # this host-derived default so WSL and personal computers receive the same
   # shared server configuration without each host having to opt in manually.
