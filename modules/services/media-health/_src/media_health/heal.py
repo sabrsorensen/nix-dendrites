@@ -41,16 +41,21 @@ def series_of(path):
     return " ".join(words(re.sub(r"\(\d{4}\)", "", os.path.basename(d))))
 
 
-def priority(p, recent_failures, watched_series):
+def priority(p, recent_failures, watched_series, approved=frozenset()):
+    """Failed playback first; then anything a human already approved (an approved import sits in the
+    downloads, where series_of() can't see its show, and would wait behind every watched-series fix);
+    then watched series; then the rest."""
     if p.file in recent_failures:
         return 300
+    if p.key in approved:
+        return 250
     if series_of(p.file) in watched_series:
         return 200
     return 100
 
 
-def order(problems, recent_failures, watched_series):
-    return sorted(problems, key=lambda p: (-priority(p, recent_failures, watched_series), p.created))
+def order(problems, recent_failures, watched_series, approved=frozenset()):
+    return sorted(problems, key=lambda p: (-priority(p, recent_failures, watched_series, approved), p.created))
 
 
 def purge_trash(stage, days=14):
@@ -262,12 +267,13 @@ class Healer:
             recent_failures = {q.file for q in problems if q.evidence.get("playback_failure_at", 0) > self.now() - WEEK}
         # items still waiting for a human take no slot, or 20 of them would stop all healing
         ready = [q for q in problems if q.state in ACTIVE and not (q.state == "awaiting_approval" and self.gate(q) == "wait")]
-        todo = order(ready, recent_failures, watched_series)[:max_items]
+        approved = {k for k, a in self.st.all("approvals").items() if a.get("decision") == "approve"}
+        todo = order(ready, recent_failures, watched_series, approved)[:max_items]
         handlers = {"import_split": self.heal_import, "wrong_episode": self.heal_import,
                     "broken_no_source": self.heal_redownload, "paired_pack": self.heal_paired_pack}
         done = []
         for p in todo:
-            p.priority = priority(p, recent_failures, watched_series)
+            p.priority = priority(p, recent_failures, watched_series, approved)
             try:
                 if p.cls in FIX_CLASSES:
                     self.heal_fix(p)

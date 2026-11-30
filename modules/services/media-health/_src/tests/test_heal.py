@@ -57,6 +57,26 @@ def test_priority_failed_playback_first_then_watched_then_age():
     assert heal.priority(c, failed, {"bluey"}) > heal.priority(b, failed, {"bluey"}) > heal.priority(a, failed, {"bluey"})
 
 
+def test_approved_items_rank_above_watched_series_but_below_failed_playback():
+    imp = Problem("/dl/sonarr/Show.S01.pack/Show.S01E01E02.mkv", "import_split", {}, created=50)
+    watched = Problem("/m/tv_shows/Bluey (2018)/Season 1/b.mkv", "mp4_end_hang", {}, created=1)
+    failed = Problem("/m/tv_shows/Other/Season 1/c.mkv", "dts_audio", {}, created=2)
+    order = heal.order([watched, imp, failed], {failed.file}, {"bluey"}, approved={imp.key})
+    assert [p.file[-5:] for p in order] == ["c.mkv", "2.mkv", "b.mkv"]
+
+
+def test_run_takes_approved_imports_before_watched_series_fixes(env):
+    fixes = [env.root + "/tv_shows/Show/Season 1/Show - S01E{:02d}.mp4".format(i + 1) for i in range(3)]
+    for i, f in enumerate(fixes):
+        record(env.st, Problem(f, "mp4_end_hang", {}, created=i + 1))
+    imp = Problem(env.root + "/downloads/Show.S01E04E05.mkv", "import_split", {"store": "library", "rel": "x.mkv"}, created=99)
+    record(env.st, imp)
+    env.st.put("approvals", imp.key, {"rel": imp.key, "decision": "approve", "by": "test", "at": 1})
+    env.h.run(1, watched_series={"show"})
+    assert env.calls["fix"] == []
+    assert {p.key: p.state for p in load_all(env.st)}[imp.key] != "new"
+
+
 def test_lossless_fix_class_runs_fix_and_rescans_owner(env):
     f = env.root + "/movies/M (2020)/M.mkv"
     record(env.st, Problem(f, "dts_audio", {}))

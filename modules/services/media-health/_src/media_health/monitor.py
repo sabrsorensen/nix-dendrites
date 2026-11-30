@@ -1,7 +1,8 @@
 """Playback monitor: Tautulli history (+ Plex log errors) -> problems tied to files.
 
   hang at the end   a play that reached the end but ran > 60 s longer than the file (Plex sat on
-                    black) on a Samsung (Tizen) direct play -> mp4_end_hang for MP4s, else playback_unknown
+                    black) on a Samsung (Tizen) direct play -> mp4_end_hang for MP4s, else playback_unknown;
+                    not when the same player had already started its next item by then (autoplay)
   early stop        a transcoded play of DTS/TrueHD audio that stopped before 90 % -> dts_audio
   Plex log error    an ERROR line naming a library file -> playback_unknown
 """
@@ -29,6 +30,13 @@ def stuck_seconds(play, length):
     return round((play.get("play_duration") or 0) - length)
 
 
+def moved_on(play, length, player_starts):
+    """True when the same player started something else before this play could have hung: autoplay of
+    short episodes, where Tautulli's play_duration runs on past the next episode's start."""
+    start = play.get("started") or 0
+    return any(start < s < start + length + HANG_SECONDS for s in player_starts)
+
+
 def local_path(cfg, plex_path):
     return os.path.join(cfg.data_root, plex_path[len(PLEX_ROOT):]) if plex_path.startswith(PLEX_ROOT) else plex_path
 
@@ -48,6 +56,9 @@ def run_once(cfg, tautulli=None, store=None, now=time.time, log=print):
     rows = [r for r in tautulli.history(after=time.strftime("%Y-%m-%d", time.localtime(last - 86400)))
             if (r.get("started") or 0) > last]
     found = []
+    starts = {}
+    for r in rows:
+        starts.setdefault(r.get("player"), []).append(r.get("started") or 0)
     for r in rows:
         try:
             mi = tautulli.metadata(r["rating_key"])["media_info"][0]
@@ -58,6 +69,8 @@ def run_once(cfg, tautulli=None, store=None, now=time.time, log=print):
         ev = {"player": r.get("player"), "playback_failure_at": r.get("started")}
         cls = None
         stuck = stuck_seconds(r, length)
+        if moved_on(r, length, starts.get(r.get("player"), ())):
+            stuck = 0
         if r.get("transcode_decision") == "direct play" and r.get("platform") == "Tizen" and stuck > HANG_SECONDS:
             cls, ev["stuck"] = ("mp4_end_hang" if mi.get("container") == "mp4" else "playback_unknown"), stuck
         elif r.get("transcode_decision") == "transcode" and (r.get("percent_complete") or 0) < 90 \
