@@ -25,6 +25,22 @@
     };
   };
   my.localDns.records = [ { hostname = cfg.hostName; } ];
+  # With host networking these are no longer published by podman (which bypassed the firewall).
+  # 1900/udp (DLNA) is already open on Atlas.
+  networking.firewall = {
+    allowedTCPPorts = [
+      3005
+      8324
+      32400
+      32469
+    ];
+    allowedUDPPorts = [
+      32410
+      32412
+      32413
+      32414
+    ];
+  };
   my.caddy.apexRoutes = [
     ''
       redir /tautulli /tautulli/
@@ -74,23 +90,15 @@
         "/etc/localtime:/etc/localtime:ro"
         "${config.my.media.configRoot}/plex:/config:rw"
       ];
-      ports = [
-        "1900:1900/udp"
-        "3005:3005/tcp"
-        "8324:8324/tcp"
-        "32400:32400/tcp"
-        "32410:32410/udp"
-        "32412:32412/udp"
-        "32413:32413/udp"
-        "32414:32414/udp"
-        "32469:32469/tcp"
-      ];
       labels."com.centurylinklabs.watchtower.enable" = "false";
       log-driver = "journald";
       extraOptions = [
         "--device=/dev/dri:/dev/dri:rwm"
         "--hostname=plex"
-        "--network-alias=plex"
+        # Host networking: on the podman bridge Plex only knew its container address, so TVs fell
+        # back to the Caddy URL and arrived from the bridge gateway (10.88.0.1) - Plex counted them
+        # as remote and applied the remote bitrate cap, forcing transcodes.
+        "--network=host"
         "--health-cmd=curl --fail http://localhost:32400/identity || exit 1"
         "--health-interval=10s"
         "--health-retries=5"

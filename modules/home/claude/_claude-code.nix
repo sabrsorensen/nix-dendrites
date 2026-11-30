@@ -48,10 +48,10 @@ let
   # step) -- every statusline call there silently falls back to a hardcoded
   # "saves ~98% of context window" placeholder instead of real data. The
   # npm-published tarball does ship the prebuilt build/ directory, so pull
-  # that separately just for the statusline CLI; the flake input is still
-  # used as before for the Claude Code plugin (skills/hooks/MCP server),
-  # which loads from the already-committed server.bundle.mjs and is
-  # unaffected. Bump this version alongside inputs.context-mode if it drifts.
+  # that separately just for the statusline CLI (2.x no longer ships
+  # bin/statusline.mjs, so it stays on 1.0.169); the flake input (the npm
+  # 2.x tarball, see modules/home/ai-tools/ai-tools.nix) is used for the
+  # Claude Code plugin (skills/hooks/MCP server).
   contextModeCliVersion = "1.0.169";
   contextModeCli = pkgs.fetchzip {
     url = "https://registry.npmjs.org/context-mode/-/context-mode-${contextModeCliVersion}.tgz";

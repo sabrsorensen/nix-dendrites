@@ -34,7 +34,7 @@
       };
     };
     context-mode = {
-      url = "github:mksglu/context-mode";
+      url = "https://registry.npmjs.org/context-mode/-/context-mode-2.2.4.tgz";
       flake = false;
     };
     crispy-recall = {

@@ -21,7 +21,6 @@ in
       "liquid"
       "make"
       "nix"
-      "python"
       "python-requirements"
       "rainbow-csv"
       "ssh-config"

@@ -72,17 +72,21 @@
     #   card itself is failing.
     # - Nouveau is stable but can't reclock Pascal ("pmu: firmware
     #   unavailable"), so it's slower than the iGPU.
-    # Nouveau is kept because it runtime-suspends the card to D3cold. If no
-    # driver binds it, the card would likely stay powered on (bad for battery).
-    # The catch is that Mesa's NVK then exposes it to Vulkan as a DISCRETE_GPU,
-    # which DXVK/Proton and many Vulkan apps pick over Intel. Hide it: the
-    # Mesa device-select layer then exposes only the default (boot_vga, Intel)
-    # device. OpenGL already defaults to the boot GPU.
+    # - Nouveau binds but hangs: any Vulkan/DRM client that opens the card
+    #   (Zed's wgpu adapter probe, niri) wakes it, and channel setup/teardown
+    #   times out in nv50_runl_wait (10s each, repeatedly). Zed took 35s-2min
+    #   to open its first window (2026-11-28).
+    # So nouveau is blacklisted and the card sits unbound. The PCI core can
+    # still runtime-suspend an unbound device if its power/control is "auto",
+    # which the udev rule below sets for the card's functions.
     nvidia.prime = {
       intelBusId = "PCI:0@0:2:0";
       nvidiaBusId = "PCI:108@0:0:0";
     };
   };
-  environment.sessionVariables.MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE = "1";
+  boot.blacklistedKernelModules = [ "nouveau" ];
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:6c:00.*", ATTR{vendor}=="0x10de", ATTR{power/control}="auto"
+  '';
   networking.networkmanager.enable = true;
 }

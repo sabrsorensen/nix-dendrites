@@ -13,6 +13,10 @@
       link-url = true;
       link-previews = true;
       maximize = true;
+      # On SSH, install the xterm-ghostty terminfo on the remote (ssh-terminfo),
+      # falling back to TERM=xterm-256color if that fails (ssh-env). Covers
+      # hosts outside this flake; flake hosts already ship it via system/base.
+      shell-integration-features = "ssh-env,ssh-terminfo";
     };
   };
 }

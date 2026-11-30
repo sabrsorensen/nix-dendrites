@@ -77,7 +77,7 @@ in
     owner = "SteamGridDB";
     repo = "decky-steamgriddb";
     rev = "HEAD";
-    srcHash = "sha256-5e9Xx/gcm09UJcSeBZvI3OVd1MimtYUArGBfmrmH+1g=";
+    srcHash = "sha256-kz9bh4MeYTJVu2xeezu2ctWQZgkJ34neuVl2GwBJ194=";
     pnpmHash = "sha256-oReXKybPJbO4xKk2w0/cvx9HgQ+RL1jgl8Uod4AKqmA=";
     legacyLockfile = true;
   };
@@ -106,7 +106,7 @@ in
     owner = "bschelst";
     repo = "protondb-decky";
     rev = "main";
-    srcHash = "sha256-O3dE+NQWwwUOaR1Vh/DLRPmsgYnGj9quiGl5lxM9/DY=";
+    srcHash = "sha256-Nx/hpoykiWKniCNueWOx+H1rdCjCAPegNtZZ4MTp7wo=";
     pnpmHash = "sha256-XnrW/HG4GG3smQ2qGNc/W5w400MhVGyC9RGUxwdO6sU=";
     executablePaths = [ "*/bin/*" ];
   };
@@ -115,8 +115,8 @@ in
     owner = "Tormak9970";
     repo = "TabMaster";
     rev = "main";
-    srcHash = "sha256-i26YmZ4Lur9/LWi3kD6I+mN8WEc6NkluFw0lqI6nvgA=";
-    pnpmHash = "sha256-hn0zcSyThPOeSM1nyBVPiSIgnXnGXLGnd5Cs34+90yA=";
+    srcHash = "sha256-EYJ5AkknxWVZLh+mI6GujWyVQtHqP1IpqFBIpPEeO94=";
+    pnpmHash = "sha256-ha4Lj5lEaDd7QLgUoTEMwpfPp7Ef7Y3OrGkxj9aFxrs=";
     verifyMainPy = false;
   };
   "decky-autoflatpaks" = mk {
@@ -171,8 +171,8 @@ in
     owner = "moi952";
     repo = "decky-quick-tab";
     rev = "main";
-    srcHash = "sha256-ztalV1+O8a/LWntWQHXiWb5B0xQnJtaU9JGWKadNE3M=";
-    pnpmHash = "sha256-e0jIH09BAZlcMPLyPn0krJzAPAE2ku3ev6+PPnDsfd8=";
+    srcHash = "sha256-gvesOReCXj5hwky664Gz6ciQDZ7mEOy8K0W9o/5sP6k=";
+    pnpmHash = "sha256-KEv+CxTdyP8KI/OguzitXJqXYMoGTAv7HDJe0tp+FdU=";
     # main.py -> quick_tab.plugin imports decky_plugin_toolkit; its __init__
     # swallows the resulting ImportError, so without the toolkit the backend
     # never exposes `Plugin` and get/set_tab_settings, restart_steam and the

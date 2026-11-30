@@ -2,10 +2,14 @@
   config,
   domain,
   lib,
+  pkgs,
   ...
 }:
 {
   console.keyMap = "dvorak";
+  # Ghostty sends TERM=xterm-ghostty over SSH; without its terminfo entry
+  # ncurses programs (htop, less, vim) refuse to start on the remote host.
+  environment.systemPackages = [ pkgs.ghostty.terminfo ];
   # X11/SDDM layout. Below mkDefault so Deskflow hosts keep their
   # deliberate QWERTY default (modules/features/deskflow), but above the
   # option default so it doesn't conflict with it.

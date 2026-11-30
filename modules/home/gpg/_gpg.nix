@@ -16,17 +16,21 @@ in
 {
   home.packages = lib.optional isGui pkgs.kdePackages.kleopatra;
 
-  systemd.user.services.gpg-cleanup-stale-locks = {
-    Unit = {
-      Description = "Remove stale GPG keybox lock files";
-      Before = [ "gpg-agent.service" ];
-    };
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.findutils}/bin/find %h/.gnupg -name .#lk* -delete 2>/dev/null; rm -f %h/.gnupg/public-keys.d/pubring.db.lock'";
-    };
-    Install.WantedBy = [ "gpg-agent.service" ];
-  };
+  # At boot, hm-activate-<user> runs importGpgKeys before the user has logged
+  # in, so /run/user/<uid> does not exist yet and the keyboxd/gpg-agent that
+  # gpg spawns put their sockets in ~/.gnupg instead. They outlive activation,
+  # and once the session starts every gpg looks in /run/user/<uid>/gnupg,
+  # starts a second keyboxd, and that one waits forever on the
+  # public-keys.d/pubring.db lock the orphan holds ("database_open ... waiting
+  # for lock"), so commit signing times out. Stop them when they were started
+  # with the fallback socket dir; a normal in-session switch is left alone.
+  home.activation.stopActivationGpgDaemons = lib.hm.dag.entryAfter [ "importGpgKeys" ] ''
+    export GNUPGHOME="$HOME/.gnupg"
+    if [[ "$(${pkgs.gnupg}/bin/gpgconf --list-dirs socketdir)" == "$GNUPGHOME" ]]; then
+      run ${pkgs.gnupg}/bin/gpgconf --kill keyboxd gpg-agent
+    fi
+    unset GNUPGHOME
+  '';
 
   programs.gpg = {
     enable = true;

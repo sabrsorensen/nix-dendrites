@@ -4,8 +4,12 @@ let
 in
 {
   flake-file.inputs = {
+    # The npm release, not the GitHub source: since 2.x the repo's .claude-plugin/plugin.json
+    # starts ${CLAUDE_PLUGIN_ROOT}/start.mjs, an uncommitted build artifact, so Claude Code's MCP
+    # server failed to start. The npm tarball is self-consistent (plugin.json starts the shipped
+    # server.mjs) and also carries .codex-plugin/.
     context-mode = {
-      url = "github:mksglu/context-mode";
+      url = "https://registry.npmjs.org/context-mode/-/context-mode-2.2.4.tgz";
       flake = false;
     };
     superpowers = {
