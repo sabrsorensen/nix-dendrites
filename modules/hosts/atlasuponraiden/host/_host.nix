@@ -48,7 +48,7 @@
         calibreWeb = true;
         deluge = true;
         flaresolverr = true;
-        gonic = true;
+        gonic = false;
         gotify = true;
         hawkbit = false;
         immich = true;
