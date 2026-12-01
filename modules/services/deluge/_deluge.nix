@@ -52,6 +52,9 @@ in
         "PUID" = lib.toString config.users.users.${serviceName}.uid;
         "PGID" = lib.toString config.users.groups.${groupName}.gid;
         "TZ" = config.time.timeZone;
+        # Group-writable downloads: with fs.protected_hardlinks=1, Sonarr/Radarr (other users in
+        # the media group) may only hardlink files they can write; with 022 every import was a copy.
+        "UMASK" = "002";
       };
       extraOptions = [
         "--health-cmd=curl --fail http://localhost:8112 || exit 1"
