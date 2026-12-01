@@ -7,6 +7,7 @@ Usage (needs the API keys -> the user runs it):
 
 PLAN.json: {"instance": "sonarr",                     # sonarr (HD) or sonarr4k
             "series": "paw patrol",                   # case-insensitive prefix of the Sonarr title (must be unique)
+            "path": "/AnomalyRealm/media/tv_shows/kids_shows/Paw Patrol",   # or: the series folder, matched exactly
             "since": 1796018000,                      # optional: take outputs of library-store done records newer than this
             "prefix": "tv_shows/kids_shows/Paw Patrol/Season 09/",   # ...whose rel starts with this
             "files": ["/abs/path/Show - S00E01 - Special.mkv", ...]} # optional extra files (episode from SxxEyy in the name)
@@ -36,9 +37,14 @@ def dur(p):
 
 for plan in plans:
     son = inst[plan.get("instance", "sonarr")]
-    sr = [s for s in son.get("series") if s["title"].lower().startswith(plan["series"].lower())]
-    sr = [s for s in sr if s["title"].lower() == plan["series"].lower()] or sr   # exact title wins over prefix
-    assert len(sr) == 1, (plan["series"], [s["title"] for s in sr]); sid, title = sr[0]["id"], sr[0]["title"]
+    if plan.get("path"):                                                          # exact series folder, e.g. "/AnomalyRealm/media/tv_shows/kids_shows/Ariel"
+        sr = [s for s in son.get("series") if s["path"].rstrip("/") == plan["path"].rstrip("/")]
+    else:
+        sr = [s for s in son.get("series") if s["title"].lower().startswith(plan["series"].lower())]
+        sr = [s for s in sr if s["title"].lower() == plan["series"].lower()] or sr   # exact title wins over prefix
+    if len(sr) != 1:                                                              # report and go on with the other series
+        print("SKIPPED %s: %d matching series %s" % (plan.get("path") or plan["series"], len(sr), [s["title"] for s in sr])); continue
+    sid, title = sr[0]["id"], sr[0]["title"]
     eps = {(e["seasonNumber"], e["episodeNumber"]): e for e in son.get("episode", seriesId=sid)}
     files = {f["id"]: f for f in son.get("episodefile", seriesId=sid)}
     paths = list(plan.get("files", []))
@@ -51,7 +57,8 @@ for plan in plans:
     # Sonarr's ManualImport preview scans the file's whole folder: a loose file in completed/sonarr (~150
     # releases) times out. Stage such files in a folder of their own (group-writable, under downloads/split/).
     crowded = sorted({os.path.dirname(p) for p in paths if os.path.exists(p) and len(os.listdir(os.path.dirname(p))) > 60})
-    if crowded: sys.exit("%s: stage these files in a folder of their own first - their folders are too big to scan: %s" % (title, crowded))
+    if crowded:                                                                   # skip this series only; the others still run
+        print("SKIPPED %s: stage these files in a folder of their own first - their folders are too big to scan: %s" % (title, crowded)); continue
     batch = []
     for p in [p for p in paths if os.path.exists(p)]:
         m = re.search(r"S(\d+)E(\d+)", os.path.basename(p)); assert m, p
