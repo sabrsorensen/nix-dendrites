@@ -1344,11 +1344,11 @@
     "reolink-native-linux": {
       "flake": false,
       "locked": {
-        "lastModified": 1795126977,
-        "narHash": "sha256-Gfi2PLVX+wb9hkWD1lH5ztXQmvmwvTyhzMsknNXDCe0=",
+        "lastModified": 1796222994,
+        "narHash": "sha256-5JI5cWfy7ZyMFOdyHIsB5zzORca0R6CciqtR3TEbOU8=",
         "owner": "TodesengelX",
         "repo": "reolink-native-linux",
-        "rev": "e646fcebcc82a0d6605be3ad8c40cf78aec33ed3",
+        "rev": "e1b4d94f56c7ccd514e0b028f4e36af462773a99",
         "type": "github"
       },
       "original": {
