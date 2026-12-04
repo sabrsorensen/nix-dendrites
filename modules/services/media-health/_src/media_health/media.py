@@ -149,14 +149,17 @@ def _smart_join(src, out, start, length, kf, times, work):
     ts = ["-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe", "-f", "mpegts"]
     head, tail, video, rest = (os.path.join(work, n) for n in ("head.ts", "tail.ts", "video.mkv", "rest.mkv"))
     _ff(["-ss", str(pre), "-i", src, "-ss", str(max(0.0, start - pre - 0.001)), "-map", "0:v:0", "-fps_mode", "passthrough",
-         "-frames:v", str(n_head), "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-x264-params", "sps-id=1"] + ts + [head])
+         "-frames:v", str(n_head), "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-x264-params", "sps-id=1",
+         # a coarser time grid (ms, or 1/average-rate) can pull two pictures onto one time: keep the source's own times
+         "-enc_time_base", "1/90000"] + ts + [head])
     # ffmpeg seeks a few frames early when there are B-frames, so aim past the keyframe to land on it
     _ff(["-ss", str(kf + SEEK_PAST), "-i", src] + ([] if length is None else ["-t", str(end - kf - SEEK_PAST)])
         + ["-map", "0:v:0", "-c", "copy"] + ts + [tail])
     listing = os.path.join(work, "list.txt")
     with open(listing, "w", encoding="utf-8") as f:
         f.write("file head.ts\nfile tail.ts\n")
-    _ff(["-f", "concat", "-i", listing, "-c", "copy", video])
+    # the MPEG-TS pieces drop the video track's tags (language, name): take them from the source
+    _ff(["-f", "concat", "-i", listing, "-i", src, "-map", "0:v:0", "-map_metadata:s:v:0", "1:s:v:0", "-c", "copy", video])
     _ff(["-ss", str(pre), "-i", src, "-ss", str(start - pre)] + ([] if length is None else ["-t", str(length)])
         + ["-map", "0:a?", "-map", "0:s?", "-c", "copy"] + ([] if src.lower().endswith(".mkv") else ["-c:s", "srt"]) + [rest])
     joined = os.path.join(work, "joined.mkv")

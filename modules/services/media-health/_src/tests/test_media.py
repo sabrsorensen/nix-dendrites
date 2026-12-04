@@ -37,10 +37,11 @@ def test_snap_method():
     assert media.snap_method(30.5, [30.0]) == "exact"
 
 
-def smart_src(path, *vopts):
+def smart_src(path, *vopts, seconds=24):
     """24 s, 24000/1001 fps, keyframe every 4.004 s, B-frames: like a web download."""
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=24",
-                    "-f", "lavfi", "-i", "sine=duration=24", "-map", "0:v", "-map", "1:a", *vopts, "-c:a", "aac", str(path)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi",
+                    "-i", "testsrc2=size=320x180:rate=24000/1001:duration={}".format(seconds),
+                    "-f", "lavfi", "-i", "sine=duration={}".format(seconds), "-map", "0:v", "-map", "1:a", *vopts, "-c:a", "aac", str(path)], check=True)
     return str(path)
 
 
@@ -105,3 +106,27 @@ def test_smart_segment_falls_back_to_full_reencode(tmp_path, vopts):
 def test_smart_segment_leaves_no_temporary_files(tmp_path, closed):
     media.smart_segment(closed, str(tmp_path / "o.mkv"), 6.5, None, media.keyframes(closed))
     assert [p.name for p in tmp_path.iterdir()] == ["o.mkv"]
+
+
+def test_smart_segment_keeps_timing_of_source_without_b_frames(tmp_path):
+    # MKV keeps times in whole milliseconds; re-encoding at that precision put pictures out of order
+    # one missing frame makes the average frame rate odd; the encoder used that as its time grid
+    mkv = smart_src(tmp_path / "s.mkv", "-vf", "select='not(eq(n\\,100))'", "-fps_mode", "passthrough",
+                    "-c:v", "libx264", "-preset", "fast", "-bf", "0",
+                    "-x264-params", "keyint=96:min-keyint=96:scenecut=0", seconds=60)
+    src = str(tmp_path / "s.mp4")           # like the web files that broke: millisecond times in a 1/16000 track
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mkv, "-c", "copy", "-video_track_timescale", "16000", src], check=True)
+    out = str(tmp_path / "o.mkv")
+    # past 30 s the head is seeked to: the rounding showed only there
+    assert media.smart_segment(src, out, 41.5, None, media.keyframes(src)) == "smart"
+    t = media.frame_times(out)
+    assert all(0.03 < b - a < 0.05 for a, b in zip(t, t[1:]))
+
+
+def test_smart_segment_keeps_video_language(tmp_path):
+    src = smart_src(tmp_path / "s.mkv", *x264(), "-metadata:s:v:0", "language=eng", "-metadata:s:a:0", "language=fre")
+    out = str(tmp_path / "o.mkv")
+    assert media.smart_segment(src, out, 6.5, None, media.keyframes(src)) == "smart"
+    lang = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream_tags=language",
+                           "-of", "csv=p=0", out], capture_output=True, text=True, check=True).stdout.split()
+    assert lang == ["eng", "fre"]

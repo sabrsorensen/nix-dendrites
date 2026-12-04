@@ -50,7 +50,7 @@
         flaresolverr = true;
         gonic = false;
         gotify = true;
-        hawkbit = false;
+        hawkbit = true;
         immich = true;
         jellyfin = true;
         kosync = true;
