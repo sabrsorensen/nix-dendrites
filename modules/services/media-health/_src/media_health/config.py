@@ -35,6 +35,7 @@ class Config:
     probation: bool = True
     auto_redownload: bool = False
     btn_indexer_id: int = 1
+    min_free_gb: float = 200      # fixes wait while the media filesystem has less free space than this
     jobs: int = 4
     gpu_jobs: int = 0
     governor_idle_minutes: float = 5

@@ -148,3 +148,20 @@ def test_remux_original_survives_the_trash_purge(tmp_path, ctx):
     heal.purge_trash(ctx.stage, days=14)
     fix.undo(str(tmp_path / "Old.S01E01.mkv"), ctx)
     assert os.path.exists(p)
+
+
+def test_reserve_comes_from_the_config():
+    from media_health.config import Config
+    cfg = Config(data_root="/m", stores={}, roots={}, state_dir="/s", min_free_gb=3000)
+    assert fix.context(cfg).reserve == 3000e9
+    assert fix.context(Config(data_root="/m", stores={}, roots={})).reserve == 200e9
+
+
+def test_fix_is_skipped_below_the_reserve(tmp_path, ctx, monkeypatch):
+    f = tmp_path / "a.mp4"
+    f.write_bytes(b"x" * 1000)
+    ctx.reserve = 3000e9
+    monkeypatch.setattr(fix, "plan_file", lambda path: {"kinds": ["remux_mp4"], "actions": []})
+    monkeypatch.setattr(fix.shutil, "disk_usage", lambda p: type("U", (), {"free": 2999e9})())
+    assert fix.process(str(f), ctx)["result"] == fix.LOW_DISK
+    assert f.read_bytes() == b"x" * 1000

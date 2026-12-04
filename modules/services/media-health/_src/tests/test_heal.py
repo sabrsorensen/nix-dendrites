@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from media_health import heal
+from media_health import fix, heal
 from media_health.config import Config
 from media_health.problems import Problem, load_all, record
 from media_health.store import Store
@@ -84,6 +84,16 @@ def test_lossless_fix_class_runs_fix_and_rescans_owner(env):
     assert env.calls["fix"] == [f]
     assert env.rad.calls == [("rescan_movie", 12)]
     assert load_all(env.st)[0].state == "fixed"
+
+
+def test_low_disk_space_leaves_the_fix_waiting(env):
+    f = env.root + "/movies/M (2020)/M.mkv"
+    record(env.st, Problem(f, "dts_audio", {}))
+    env.h.fix_process = lambda path, ctx: {"path": path, "result": fix.LOW_DISK}
+    assert env.h.run(10)[0][1] == "new"
+    p = load_all(env.st)[0]
+    assert p.state == "new" and "error" not in p.evidence
+    assert env.rad.calls == []
 
 
 def test_mp4_remux_triggers_rescan_on_instance_from_path(env):

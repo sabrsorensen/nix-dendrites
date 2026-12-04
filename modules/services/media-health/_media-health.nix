@@ -54,6 +54,7 @@ let
     probation = cfg.probation;
     auto_redownload = cfg.autoRedownload;
     btn_indexer_id = cfg.btnIndexerId;
+    min_free_gb = cfg.minFreeGB;
     jobs = cfg.jobs;
     gpu_jobs = cfg.gpuJobs;
     governor_idle_minutes = cfg.governorIdleMinutes;

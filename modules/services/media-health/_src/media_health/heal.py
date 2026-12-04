@@ -140,7 +140,7 @@ class Healer:
                 self.rescan_owner(res.get("new_path") or p.file)
             p.state = "fixed"
             p.evidence["result"] = res.get("actions") or res["result"]
-        else:
+        elif res["result"] != fix.LOW_DISK:      # low disk: leave it queued until space is freed
             p.state = "failed"
             p.evidence["error"] = res.get("error") or res["result"]
 

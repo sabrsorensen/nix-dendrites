@@ -25,6 +25,11 @@
           default = false;
           description = "Grab replacements (BroadcasTheNet only) for broken files without asking.";
         };
+        minFreeGB = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 3000;
+          description = "Free space (GB) to leave on the media filesystem. Fixes wait below this: originals stay in the trash for 14 days.";
+        };
         jobs = lib.mkOption {
           type = lib.types.ints.positive;
           default = 24;

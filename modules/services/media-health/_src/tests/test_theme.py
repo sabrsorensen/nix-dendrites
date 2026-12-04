@@ -78,3 +78,18 @@ def test_theme_skips_listed_episodes(tmp_path):
     res = theme.run(cfg, "downloads", {"pattern": "Show", "theme_end": [5, 15], "target": 10, "skip": ["S01E02"]})
     assert res == {"ok": 1, "failed": 0}
     assert abs(media.video_duration(part) - before) < 0.05
+
+
+def test_theme_on_smart_cut_part_decodes_cleanly_throughout(tmp_path):
+    os.makedirs(tmp_path / "src/d")
+    src = src_clip(tmp_path / "src/d/Show.S01E01E02.mkv")
+    cfg, st, rel, part = store_with_split(tmp_path, src)
+    assert media.smart_segment(src, part, 18.5, None, media.keyframes(src)) == "smart"
+    d = st.get("done", rel)
+    d["decision"]["cuts"] = [{"t": 18.5, "method": "exact"}]
+    st.put("done", rel, d)
+    res = theme.run(cfg, "downloads", {"pattern": "Show", "theme_end": [5, 15], "target": 10})
+    assert res == {"ok": 1, "failed": 0}
+    p = media.run(["ffmpeg", "-v", "error", "-i", part, "-map", "0:v", "-f", "null", "-"])
+    assert p.returncode == 0 and not p.stderr.strip()
+    assert abs(media.video_duration(part) - 31.5) < 0.6

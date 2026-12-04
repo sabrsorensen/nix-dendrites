@@ -396,11 +396,14 @@ def _split_file(root, store, rel, decision):
                 raise RuntimeError("mkvmerge failed: " + (p.stdout + p.stderr).strip()[-300:])
             parts = sorted(os.path.join(tmp, f) for f in os.listdir(tmp))
         else:
-            parts = []
+            parts, kfs = [], media.keyframes(src)
             for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
                 out = os.path.join(tmp, "part-{:03d}.mkv".format(i + 1))
-                media.ffmpeg_segment(src, out, a, None if i == len(cuts) else b - a,
-                                     i > 0 and cuts[i - 1]["method"] == "exact")
+                length = None if i == len(cuts) else b - a
+                if i > 0 and cuts[i - 1]["method"] == "exact":
+                    media.smart_segment(src, out, a, length, kfs)
+                else:
+                    media.ffmpeg_segment(src, out, a, length, False)
                 parts.append(out)
         if len(parts) != len(finals):
             raise RuntimeError("expected {} parts, got {}".format(len(finals), len(parts)))

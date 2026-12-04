@@ -27,6 +27,7 @@ from .config import load
 
 FIX_AUDIO = {"A_DTS", "A_TRUEHD"}
 OK_AUDIO = {"A_AC3", "A_EAC3", "A_AAC"}
+LOW_DISK = "skipped: low disk space"
 HEVC = "HEVC/H.265/MPEG-H"   # mkvmerge codec names are the same in every container; codec_id is MKV-only
 
 
@@ -40,7 +41,8 @@ class Context:
 
 def context(cfg):
     return Context(stage=os.path.join(cfg.data_root, ".media-health", "stage"),
-                   undo_dir=os.path.join(cfg.state_dir, "undo"), log=os.path.join(cfg.state_dir, "fix-log.jsonl"))
+                   undo_dir=os.path.join(cfg.state_dir, "undo"), log=os.path.join(cfg.state_dir, "fix-log.jsonl"),
+                   reserve=cfg.min_free_gb * 1e9)
 
 
 def _key(path):
@@ -317,7 +319,7 @@ def process(path, ctx, dry=False):
             return {"path": path, "result": "needs permission (folder not writable)", "actions": plan["actions"]}
         os.makedirs(ctx.stage, exist_ok=True)
         if shutil.disk_usage(ctx.stage).free < os.path.getsize(path) * 1.2 + ctx.reserve:
-            return {"path": path, "result": "skipped: low disk space"}
+            return {"path": path, "result": LOW_DISK}
         fixed, work = build(plan, ctx)
         new_path = install(plan, fixed, work, ctx)
         return {"path": path, "new_path": new_path, "result": "fixed", "kinds": plan["kinds"],

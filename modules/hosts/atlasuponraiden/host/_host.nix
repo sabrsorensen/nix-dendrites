@@ -98,6 +98,13 @@
         "${inputs.nix-secrets}/ssh-keys/nevarro/atlas_nix.pub"
       ];
     };
+    # Restart by itself after a freeze (2026-12-02: hung with nothing logged). systemd feeds the chipset
+    # watchdog (iTCO_wdt); a kernel panic reboots after 30 s instead of waiting for someone.
+    systemd.settings.Manager = {
+      RuntimeWatchdogSec = "60s";
+      RebootWatchdogSec = "10min";
+    };
+    boot.kernel.sysctl."kernel.panic" = 30;
     my.immich.mediaLocation = "/AnomalyRealm/media/photos";
     my.media = {
       dataRoot = "/AnomalyRealm/media";

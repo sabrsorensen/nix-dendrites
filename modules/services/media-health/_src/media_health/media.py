@@ -1,10 +1,14 @@
 """ffprobe / ffmpeg / mkvmerge primitives."""
 
+import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 
 NICE = ["nice", "-n", "15"]
+SEEK_PAST = 0.25
 RENDER_NODE = "/dev/dri/renderD128"
 VIDEO_EXT = {".mkv", ".mp4", ".avi", ".m4v", ".ts", ".wmv"}
 BLACK_RE = re.compile(r"black_start:\s*([\d.]+)\s+black_end:\s*([\d.]+)")
@@ -80,7 +84,7 @@ def keyframes(path):
 
 
 def place_cut(black, kfs):
-    """A keyframe inside the black -> lossless 'copy' cut; otherwise 'exact' (re-encode the next part)."""
+    """A keyframe inside the black -> lossless 'copy' cut; otherwise 'exact' (re-encode up to the next keyframe)."""
     s, d = black
     inside = [k for k in kfs if s <= k <= s + d]
     if inside:
@@ -110,6 +114,90 @@ def ffmpeg_segment(src, out, start, length, reencode):
     p = run(cmd)
     if p.returncode:
         raise RuntimeError("ffmpeg failed: " + p.stderr.strip()[-300:])
+
+
+def frame_times(path):
+    """Display time of every video frame, in order. Reads packets only."""
+    out = run(NICE + ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+                      "-of", "csv=p=0", path]).stdout
+    return sorted(float(x) for x in (line.strip().strip(",") for line in out.splitlines()) if x not in ("", "N/A"))
+
+
+def _ff(args):
+    p = run(NICE + ["ffmpeg", "-v", "error", "-y", "-nostdin"] + args)
+    if p.returncode:
+        raise RuntimeError("ffmpeg failed: " + p.stderr.strip()[-300:])
+    return p
+
+
+def _picture_hashes(args):
+    p = _ff(args + ["-map", "0:v:0", "-fps_mode", "passthrough", "-f", "framemd5", "-"])
+    if p.stderr.strip():
+        raise RuntimeError("doesn't decode cleanly: " + p.stderr.strip()[-300:])
+    return [line.split(",")[-1].strip() for line in p.stdout.splitlines() if line[:1] != "#"]
+
+
+def _smart_join(src, out, start, length, kf, times, work):
+    """Re-encode [start, kf), copy the rest. Raises RuntimeError if the result doesn't check out."""
+    end = float("inf") if length is None else start + length
+    want = [t - start for t in times if start - 0.001 <= t < end - 0.001]
+    n_head = sum(start - 0.001 <= t < kf - 0.001 for t in times)
+    if not n_head:
+        raise RuntimeError("nothing to re-encode")
+    pre = max(0.0, start - 30)
+    # MPEG-TS pieces with the decoder settings repeated at each keyframe: the two halves have different ones
+    ts = ["-bsf:v", "h264_mp4toannexb,dump_extra=freq=keyframe", "-f", "mpegts"]
+    head, tail, video, rest = (os.path.join(work, n) for n in ("head.ts", "tail.ts", "video.mkv", "rest.mkv"))
+    _ff(["-ss", str(pre), "-i", src, "-ss", str(max(0.0, start - pre - 0.001)), "-map", "0:v:0", "-fps_mode", "passthrough",
+         "-frames:v", str(n_head), "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-x264-params", "sps-id=1"] + ts + [head])
+    # ffmpeg seeks a few frames early when there are B-frames, so aim past the keyframe to land on it
+    _ff(["-ss", str(kf + SEEK_PAST), "-i", src] + ([] if length is None else ["-t", str(end - kf - SEEK_PAST)])
+        + ["-map", "0:v:0", "-c", "copy"] + ts + [tail])
+    listing = os.path.join(work, "list.txt")
+    with open(listing, "w", encoding="utf-8") as f:
+        f.write("file head.ts\nfile tail.ts\n")
+    _ff(["-f", "concat", "-i", listing, "-c", "copy", video])
+    _ff(["-ss", str(pre), "-i", src, "-ss", str(start - pre)] + ([] if length is None else ["-t", str(length)])
+        + ["-map", "0:a?", "-map", "0:s?", "-c", "copy"] + ([] if src.lower().endswith(".mkv") else ["-c:s", "srt"]) + [rest])
+    joined = os.path.join(work, "joined.mkv")
+    _ff(["-i", video, "-i", rest, "-map", "0:v:0", "-map", "1:a?", "-map", "1:s?", "-map_chapters", "1",
+         "-map_metadata", "1", "-c", "copy", joined])
+    got = frame_times(joined)
+    if abs(len(got) - len(want)) > (0 if length is None else 3):
+        raise RuntimeError("{} frames, expected {}".format(len(got), len(want)))
+    # a copied end is cut in decoding order, so the last few pictures of a middle part can have a small gap
+    same = zip(got, want) if length is None else list(zip(got, want))[:-4]
+    if any(abs((g - got[0]) - (w - want[0])) > 0.02 for g, w in same):
+        raise RuntimeError("frame times moved")
+    # the copied pictures must come out identical right from the join
+    n = min(48, len(got) - n_head - 3)
+    new = _picture_hashes(["-i", joined, "-frames:v", str(n_head + n)])[n_head:]
+    old = _picture_hashes(["-ss", str(max(0.0, kf - 0.001)), "-i", src, "-frames:v", str(n)])
+    if n < 1 or new != old:
+        raise RuntimeError("pictures after the join differ from the source")
+    shutil.move(joined, out)
+
+
+def smart_segment(src, out, start, length, kfs):
+    """One segment starting anywhere: re-encode only up to the next keyframe and copy the rest. Falls back to
+    re-encoding the whole segment when that can't be done cleanly. -> "smart" or "full"."""
+    end = float("inf") if length is None else start + length
+    v = json.loads(run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,field_order",
+                        "-of", "json", src]).stdout or "{}").get("streams", [{}])[0]
+    usable = [k for k in kfs if start + 0.1 < k < end - 5][:3]
+    if v.get("codec_name") == "h264" and v.get("field_order", "progressive") in ("progressive", "unknown") and usable:
+        times = frame_times(src)
+        for kf in usable:       # a keyframe later pictures reach back across (open GOP) fails the checks; try the next
+            work = tempfile.mkdtemp(prefix="smart-", dir=os.path.dirname(out))
+            try:
+                _smart_join(src, out, start, length, kf, times, work)
+                return "smart"
+            except RuntimeError:
+                pass
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+    ffmpeg_segment(src, out, start, length, True)
+    return "full"
 
 
 def fmt(s):

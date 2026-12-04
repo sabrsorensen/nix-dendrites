@@ -1,3 +1,5 @@
+import subprocess
+
 import pytest
 
 from media_health import media
@@ -33,3 +35,73 @@ def test_place_cut_prefers_keyframe_inside_black():
 def test_snap_method():
     assert media.snap_method(30.01, [30.0]) == "copy"
     assert media.snap_method(30.5, [30.0]) == "exact"
+
+
+def smart_src(path, *vopts):
+    """24 s, 24000/1001 fps, keyframe every 4.004 s, B-frames: like a web download."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=24",
+                    "-f", "lavfi", "-i", "sine=duration=24", "-map", "0:v", "-map", "1:a", *vopts, "-c:a", "aac", str(path)], check=True)
+    return str(path)
+
+
+def x264(og=0):
+    return ["-c:v", "libx264", "-preset", "fast", "-x264-params",
+            "bframes=3:ref=4:keyint=96:min-keyint=96:scenecut=0:open_gop={}".format(og)]
+
+
+def frames(path):
+    out = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:v", "-fps_mode", "passthrough", "-f", "framemd5", "-"],
+                         capture_output=True, text=True, check=True)
+    assert not [line for line in out.stderr.splitlines() if line.strip()]
+    return [line.split(",")[-1].strip() for line in out.stdout.splitlines() if line[:1] != "#"]
+
+
+@pytest.fixture(scope="module")
+def closed(tmp_path_factory):
+    return smart_src(tmp_path_factory.mktemp("s") / "c.mkv", *x264())
+
+
+def at(path, t):
+    """Index of the first source frame shown at or after t."""
+    return sum(p < t for p in media.frame_times(path))
+
+
+def test_smart_segment_reencodes_only_up_to_next_keyframe(tmp_path, closed):
+    out = str(tmp_path / "o.mkv")
+    assert media.smart_segment(closed, out, 6.5, None, media.keyframes(closed)) == "smart"
+    src, got = frames(closed), frames(out)
+    assert len(got) == len(src) - at(closed, 6.5)
+    tail = len(src) - at(closed, 8.0)
+    assert got[-tail:] == src[-tail:]                     # everything from the 8.008 s keyframe is untouched
+    assert got[:10] != src[at(closed, 6.5):][:10]         # the head really was re-encoded
+
+
+def test_smart_segment_middle_part_stops_at_length(tmp_path, closed):
+    out = str(tmp_path / "o.mkv")
+    assert media.smart_segment(closed, out, 6.5, 9.5, media.keyframes(closed)) == "smart"
+    src, got = frames(closed), frames(out)
+    assert abs(len(got) - (at(closed, 16.0) - at(closed, 6.5))) <= 3     # a copied end is cut in decoding order
+    first = at(closed, 8.0) - at(closed, 6.5)
+    assert got[first:first + 24] == src[at(closed, 8.0):][:24]
+
+
+def test_smart_segment_keeps_audio_in_step(tmp_path, closed):
+    out = str(tmp_path / "o.mkv")
+    media.smart_segment(closed, out, 6.5, None, media.keyframes(closed))
+    pr = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time", "-of", "csv=p=0", out],
+                        capture_output=True, text=True, check=True).stdout.split()
+    starts = {line.split(",")[0]: float(line.split(",")[1]) for line in pr}
+    assert abs(starts["video"] - starts["audio"]) < 0.05
+
+
+@pytest.mark.parametrize("vopts", [x264(og=1), ["-c:v", "mpeg4"], ["-c:v", "libx264", "-g", "9999"]])
+def test_smart_segment_falls_back_to_full_reencode(tmp_path, vopts):
+    src = smart_src(tmp_path / "s.mkv", *vopts)
+    out = str(tmp_path / "o.mkv")
+    assert media.smart_segment(src, out, 6.5, None, media.keyframes(src)) == "full"
+    assert abs(len(frames(out)) - (len(media.frame_times(src)) - at(src, 6.5))) <= 1
+
+
+def test_smart_segment_leaves_no_temporary_files(tmp_path, closed):
+    media.smart_segment(closed, str(tmp_path / "o.mkv"), 6.5, None, media.keyframes(closed))
+    assert [p.name for p in tmp_path.iterdir()] == ["o.mkv"]

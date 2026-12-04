@@ -89,3 +89,18 @@ def test_double_length_special_matching_sonarr_runtime_is_single():
     meta = {rel: {"check": {"verdict": "no-titles"}, "runtime": {"1-5": 44}}}
     a = split.analyze(series_index({rel: rec(2640, [(1319.5, 1.0)])}), meta)[rel]
     assert a["status"] == "single" and a["n"] == 1
+
+
+def test_exact_cut_copies_everything_after_the_next_keyframe(tmp_path):
+    from tests.test_media import at, frames, smart_src, x264
+    cfg = cfg_for(tmp_path)
+    root, st = cfg.roots["downloads"], Store(cfg.stores["downloads"])
+    os.makedirs(os.path.join(root, "d"), exist_ok=True)
+    rel = "d/Show.S01E01E02.mkv"
+    src = smart_src(os.path.join(root, rel), *x264())
+    dec = {"rel": rel, "season": 1, "episodes": [1, 2], "cuts": [{"t": 6.5, "method": "exact"}]}
+    outs = split.split_file(cfg, st, rel, dec)
+    want, got = frames(src), frames(outs[1])
+    tail = len(want) - at(src, 8.0)
+    assert got[-tail:] == want[-tail:]
+    assert got[:10] != want[at(src, 6.5):][:10]
