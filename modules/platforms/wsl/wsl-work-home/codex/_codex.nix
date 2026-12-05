@@ -8,7 +8,7 @@ let
       ...
     }:
     let
-      codexPackage = inputs.codex-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      codexPackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex;
       username = config.home.username;
       homeDirectory = config.home.homeDirectory;
       secretExports =
@@ -56,10 +56,10 @@ let
           wrapProgram "$out/bin/codex" --run ${lib.escapeShellArg secretExports}
         '';
       };
-      herdrPackage = inputs.herdr-nix.packages.${pkgs.stdenv.hostPlatform.system}.herdr-tui;
+      herdrPackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr;
       # The skill doc is authoritative from the herdr binary itself (`herdr
       # --skill`), so it's generated at build time instead of hand-copied —
-      # it can't drift from the pinned herdr-nix version.
+      # it can't drift from the pinned herdr version.
       herdrSkill = pkgs.runCommand "herdr-skill.md" { nativeBuildInputs = [ herdrPackage ]; } ''
         herdr --skill > "$out"
       '';

@@ -18,10 +18,11 @@
     ];
 
     home.packages = with pkgs; [
+      # Kept on nixpkgs: llm-agents' ccusage trails it by a release.
       (ccusage.overrideAttrs (old: {
         buildInputs = (old.buildInputs or [ ]) ++ [ zstd ];
       }))
-      rtk
+      inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.rtk
     ];
   };
 }

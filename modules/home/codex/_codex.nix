@@ -6,7 +6,7 @@
   ...
 }:
 let
-  codexPackage = inputs.codex-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  codexPackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex;
 in
 {
   options.my.features.codex = lib.mkEnableOption "Codex CLI";
@@ -22,9 +22,10 @@ in
       {
         # codex >= 0.157 auto-starts a background app-server daemon, which
         # refuses to install unless it finds the official "complete package"
-        # layout (codex-package.json beside bin/). codex-nix ships the bare
-        # release binary, so every launch fails with "this CLI has no complete
-        # local package" (openai/codex#48050). Restore the 0.156 default.
+        # layout (codex-package.json beside bin/). codex-nix shipped the bare
+        # release binary, so every launch failed with "this CLI has no complete
+        # local package" (openai/codex#48050). llm-agents ships that layout,
+        # but the daemon is untested here: keep the 0.156 default until it is.
         settings.features.daemon_auto_start = false;
         plugins = [
           inputs.context-mode
@@ -43,10 +44,10 @@ in
     warnings = [
       ''
         programs.codex sets features.daemon_auto_start = false because the
-        codex-nix binary lacks the complete-package layout the 0.157 daemon
-        installer requires (openai/codex#48050). That issue is closed, but
-        the pinned codex-nix package still lacks codex-package.json. Remove
-        the override from modules/home/codex/_codex.nix once the packaged
+        old codex-nix binary lacked the complete-package layout the 0.157
+        daemon installer requires (openai/codex#48050). The llm-agents codex
+        now ships codex-package.json, so this is likely unneeded: remove the
+        override from modules/home/codex/_codex.nix once
         `codex --enable daemon_auto_start` starts normally.
       ''
     ];

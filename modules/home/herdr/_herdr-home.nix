@@ -8,15 +8,15 @@
 let
   herdrConfig = "${config.xdg.configHome}/herdr/config.toml";
   plugins = import ./_herdr-plugins.nix { inherit pkgs; };
+  # Packages from llm-agents; herdr-nix still supplies the programs.herdr module.
+  llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 in
 {
-  home.packages =
-    lib.optional config.my.herdr.app.enable
-      inputs.herdr-nix.packages.${pkgs.stdenv.hostPlatform.system}.herdr;
+  home.packages = lib.optional config.my.herdr.app.enable llmAgents.herdr-app;
 
   programs.herdr = {
     enable = true;
-    package = inputs.herdr-nix.packages.${pkgs.stdenv.hostPlatform.system}.herdr-tui;
+    package = llmAgents.herdr;
     plugins = {
       "auto-title".source = plugins.autoTitle;
       spreader = {

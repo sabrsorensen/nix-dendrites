@@ -3,14 +3,7 @@ let
   homeModule = import ./_codex.nix { inherit inputs; };
 in
 {
-  flake-file.inputs = {
-    codex-nix = {
-      url = "github:sadjow/codex-cli-nix";
-      inputs.flake-utils.follows = "flake-utils";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
-
+  # The package comes from llm-agents (declared in ai-tools.nix).
   dendritic.homeManagerModules = [ homeModule ];
   flake.modules.homeManager.codex = homeModule;
 

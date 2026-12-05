@@ -20,6 +20,9 @@ in
       url = "github:DietrichGebert/ponytail";
       flake = false;
     };
+    # codex, rtk and herdr packages. No nixpkgs follows: upstream's binary
+    # cache only hits on its own nixpkgs (and its unfree config applies there).
+    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   dendritic.homeManagerModules = [ homeModule ];
@@ -27,8 +30,15 @@ in
 
   flake.modules.nixos.ai-tools =
     { config, lib, ... }:
-    lib.mkIf (config.my.host.features.claudeCode || config.my.host.features.codex) {
-      # Home Manager uses the global pkgs, and rtk is licensed asl20 + bsl11.
-      my.unfreePackageNames = [ "rtk" ];
+    let
+      features = config.my.host.features;
+    in
+    lib.mkIf (features.claudeCode || features.codex) {
+      nix.settings = {
+        extra-substituters = [ "https://cache.numtide.com" ];
+        extra-trusted-public-keys = [
+          "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+        ];
+      };
     };
 }

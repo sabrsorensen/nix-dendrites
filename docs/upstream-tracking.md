@@ -22,7 +22,6 @@ authoritative record; this table is just an index.
 | Codex `daemon_auto_start = false` (openai/codex#48050) | `modules/home/codex/_codex.nix` | codex hosts |
 | sonolin test_tags.py missing `import os` | `modules/features/sonos/_sonolin.nix` | sonos hosts |
 | mealie.service `HOME` for nltk under DynamicUser | `modules/services/mealie/_mealie.nix` | mealie hosts |
-| herdr-app without libghostty-vt's bundled Zig compiler_rt ("overlapping FDEs" link failure) | `modules/home/herdr/_herdr-home.nix` | herdr + gui hosts |
 | gtk2 (`gtk+`) filtered out of lutris's FHS env (NixOS/nixpkgs#410814) | `modules/features/lutris/lutris.nix` | lutris hosts |
 | nix-output-monitor + PR #321 (Determinate Nix activity types, issue #320) | `modules/system/nix/determinate/_determinate.nix` | determinateNix hosts |
 | ccusage + zstd in buildInputs (nixpkgs cargo-setup-hook forces `ZSTD_SYS_USE_PKG_CONFIG=1`) | `modules/home/ai-tools/_ai-tools.nix` | claude/codex hosts |

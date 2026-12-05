@@ -26,13 +26,6 @@
         nixpkgs.follows = "nixpkgs";
       };
     };
-    codex-nix = {
-      url = "github:sadjow/codex-cli-nix";
-      inputs = {
-        flake-utils.follows = "flake-utils";
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
     context-mode = {
       url = "https://registry.npmjs.org/context-mode/-/context-mode-2.2.4.tgz";
       flake = false;
@@ -96,6 +89,7 @@
       url = "github:Jovian-Experiments/Jovian-NixOS";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    llm-agents.url = "github:numtide/llm-agents.nix";
     nix-auto-follow = {
       url = "github:fzakaria/nix-auto-follow";
       inputs.nixpkgs.follows = "nixpkgs";
