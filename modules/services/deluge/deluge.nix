@@ -1,7 +1,12 @@
 { ... }:
 {
   flake.modules.nixos.deluge =
-    args@{ config, lib, ... }:
+    args@{
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.my.deluge;
       groupName = "media";

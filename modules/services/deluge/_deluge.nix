@@ -6,13 +6,25 @@
   lib,
   localAddr,
   mediaCfg,
+  pkgs,
   serviceName,
   ...
 }:
 let
   toInt = value: if builtins.isInt value then value else builtins.fromJSON value;
+  delugeImage = import ./_deluge-image.nix { inherit pkgs; };
 in
 {
+  warnings = [
+    ''
+      deluge: running a locally built image (${delugeImage.imageName}:${delugeImage.imageTag}) with
+      libtorrent 2.0.16 swapped in; linuxserver pins 2.0.13, whose session thread spins a core
+      after every gluetun VPN reconnect (arvidn/libtorrent#9209). Watchtower can't update it.
+      Return to the stock lscr.io/linuxserver/deluge image (and its watchtower label) in
+      modules/services/deluge/_deluge.nix once this prints 2.0.16 or newer:
+        gh api repos/linuxserver/docker-deluge/contents/Dockerfile --jq .content | base64 -d | grep by275/libtorrent
+    ''
+  ];
   users.users.${serviceName} = {
     isSystemUser = true;
     group = groupName;
@@ -66,8 +78,9 @@ in
         # Podman's default 10s before SIGKILL; stays under TimeoutStopSec.
         "--stop-timeout=270"
       ];
-      image = "lscr.io/linuxserver/deluge:2.2.0-r1-ls364";
-      labels."com.centurylinklabs.watchtower.enable" = "true";
+      # No watchtower label: it would try to pull this local image from a registry.
+      image = "${delugeImage.imageName}:${delugeImage.imageTag}";
+      imageFile = delugeImage;
       log-driver = "journald";
       networks = [ ];
       ports = [ ];

@@ -27,6 +27,7 @@ authoritative record; this table is just an index.
 | nix-output-monitor + PR #321 (Determinate Nix activity types, issue #320) | `modules/system/nix/determinate/_determinate.nix` | determinateNix hosts |
 | ccusage + zstd in buildInputs (nixpkgs cargo-setup-hook forces `ZSTD_SYS_USE_PKG_CONFIG=1`) | `modules/home/ai-tools/_ai-tools.nix` | claude/codex hosts |
 | omnibin rebuilt from `inputs.omnibin` nix files + sqlite (cargo-setup-hook forces `LIBSQLITE3_SYS_USE_PKG_CONFIG=1`) | `modules/features/omnibin/omnibin.nix` | omnibin hosts |
+| Deluge image rebuilt locally with libtorrent 2.0.16 (arvidn/libtorrent#9209: session thread spins a core after a VPN reconnect); linuxserver pins 2.0.13, and Watchtower is off for it | `modules/services/deluge/_deluge-image.nix`, `_deluge.nix` | deluge hosts |
 
 `decky-catalog/` is `modules/platforms/steamdeck/_steamdeck/decky-catalog/`.
 
