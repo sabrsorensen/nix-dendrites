@@ -137,6 +137,11 @@ def _picture_hashes(args):
     return [line.split(",")[-1].strip() for line in p.stdout.splitlines() if line[:1] != "#"]
 
 
+def _has_subtitles(path):
+    return bool(run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries", "stream=index", "-of", "csv=p=0",
+                     path]).stdout.strip())
+
+
 def _smart_join(src, out, start, length, kf, times, work):
     """Re-encode [start, kf), copy the rest. Raises RuntimeError if the result doesn't check out."""
     end = float("inf") if length is None else start + length
@@ -160,8 +165,15 @@ def _smart_join(src, out, start, length, kf, times, work):
         f.write("file head.ts\nfile tail.ts\n")
     # the MPEG-TS pieces drop the video track's tags (language, name): take them from the source
     _ff(["-f", "concat", "-i", listing, "-i", src, "-map", "0:v:0", "-map_metadata:s:v:0", "1:s:v:0", "-c", "copy", video])
-    _ff(["-ss", str(pre), "-i", src, "-ss", str(start - pre)] + ([] if length is None else ["-t", str(length)])
-        + ["-map", "0:a?", "-map", "0:s?", "-c", "copy"] + ([] if src.lower().endswith(".mkv") else ["-c:s", "srt"]) + [rest])
+    # MP4 subtitles have to become SRT for MKV. Converting while cutting ignores the output-side seek (they came out
+    # 30 s late), so convert the whole track first and cut the copy like the audio.
+    subs, k = src, 0
+    if not src.lower().endswith(".mkv") and _has_subtitles(src):
+        subs, k = os.path.join(work, "subs.mkv"), 1
+        _ff(["-i", src, "-map", "0:s", "-c:s", "srt", subs])
+    _ff(["-ss", str(pre), "-i", src] + (["-ss", str(pre), "-i", subs] if k else []) + ["-ss", str(start - pre)]
+        + ([] if length is None else ["-t", str(length)])
+        + ["-map", "0:a?", "-map", "{}:s?".format(k), "-c", "copy", rest])
     joined = os.path.join(work, "joined.mkv")
     _ff(["-i", video, "-i", rest, "-map", "0:v:0", "-map", "1:a?", "-map", "1:s?", "-map_chapters", "1",
          "-map_metadata", "1", "-c", "copy", joined])

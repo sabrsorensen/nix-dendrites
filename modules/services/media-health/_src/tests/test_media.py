@@ -130,3 +130,23 @@ def test_smart_segment_keeps_video_language(tmp_path):
     lang = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream_tags=language",
                            "-of", "csv=p=0", out], capture_output=True, text=True, check=True).stdout.split()
     assert lang == ["eng", "fre"]
+
+
+def cue_times(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s:0", "-show_entries", "packet=pts_time",
+                          "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout
+    return [round(float(x.strip(",")), 2) for x in out.split()]
+
+
+@pytest.mark.parametrize("ext", ["mkv", "mp4"])
+def test_smart_segment_keeps_subtitles_in_step(tmp_path, ext):
+    srt = tmp_path / "s.srt"
+    srt.write_text("1\n00:00:45,000 --> 00:00:46,000\nfirst\n\n2\n00:00:55,000 --> 00:00:56,000\nsecond\n")
+    src = str(tmp_path / ("s." + ext))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=60",
+                    "-f", "lavfi", "-i", "sine=duration=60", "-i", str(srt), "-map", "0:v", "-map", "1:a", "-map", "2:s"]
+                   + x264() + ["-c:a", "aac", "-c:s", "srt" if ext == "mkv" else "mov_text", src], check=True)
+    out = str(tmp_path / "o.mkv")
+    # past 30 s: the audio and subtitles are cut with a seek before the start
+    assert media.smart_segment(src, out, 41.5, None, media.keyframes(src)) == "smart"
+    assert [abs(a - b) < 0.1 for a, b in zip(cue_times(out), [3.5, 13.5])] == [True, True]
