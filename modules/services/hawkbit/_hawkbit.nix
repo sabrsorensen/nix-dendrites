@@ -35,6 +35,12 @@ let
     HAWKBIT_SECURITY_USER_CUSHYCHICKEN_ROLES = "TENANT_ADMIN";
     HAWKBIT_SERVER_REPOSITORY_IMPLICIT_TENANT_CREATE_ALLOWED = "true";
   };
+  # The hawkBit servers run as the host's hawkbit user, so the files they
+  # write to artifactrepo belong to it.
+  hawkbitUserArgs = [
+    "--user"
+    "${toString hawkbitIdentity.uid}:${toString hawkbitIdentity.gid}"
+  ];
   escapeArgs = args: lib.escapeShellArgs args;
   environmentArgs =
     environment:
@@ -101,9 +107,14 @@ let
       ++ extraArgs
       ++ [ image ]
     );
-  dockerImage = image: {
-    ExecStartPre = "-${docker} pull ${image}";
-  };
+  # docker-hawkbit-postgres counts as started once its container exists,
+  # before the database accepts connections. Services that set
+  # waitForPostgres wait for that too, instead of crashing and restarting.
+  waitForPostgresScript = pkgs.writeShellScript "hawkbit-wait-for-postgres" ''
+    until ${docker} exec hawkbit-postgres pg_isready -q -d hawkbit -U postgres; do
+      sleep 2
+    done
+  '';
   mkDockerService =
     {
       name,
@@ -117,12 +128,19 @@ let
       extraArgs ? [ ],
       after ? [ ],
       requires ? [ ],
+      waitForPostgres ? false,
     }:
     {
       inherit after requires;
       wantedBy = [ "multi-user.target" ];
       path = [ pkgs.docker ];
-      serviceConfig = (dockerImage image) // {
+      serviceConfig = {
+        ExecStartPre = [
+          "-${docker} pull ${image}"
+        ]
+        ++ lib.optional waitForPostgres waitForPostgresScript;
+        # Leaves time for the image pull and the wait above.
+        TimeoutStartSec = 300;
         ExecStart = dockerRun {
           inherit
             name
@@ -160,7 +178,10 @@ in
   };
   systemd.tmpfiles.rules = [
     "d ${hawkbitDataRoot} 0750 root root -"
-    "d ${hawkbitDataRoot}/artifactrepo 0750 1000 101 -"
+    "d ${hawkbitDataRoot}/artifactrepo 0750 hawkbit media -"
+    # Hand over files written while the containers ran as the image's own
+    # user (1000:101).
+    "Z ${hawkbitDataRoot}/artifactrepo - hawkbit media -"
     "d ${hawkbitDataRoot}/postgres 0750 999 999 -"
   ];
   users.users = {
@@ -189,12 +210,12 @@ in
       reverse_proxy /* 192.168.1.5:80
     ''
   ];
+  # Only hawkBit's own APIs are reachable from the LAN: 8081 for devices,
+  # 8082 for management scripts. PostgreSQL and RabbitMQ are reached only
+  # over the private Docker network.
   networking.firewall.allowedTCPPorts = [
-    5432
-    5672
     8081
     8082
-    15672
   ];
   systemd.services = {
     docker-hawkbit-network = {
@@ -221,7 +242,6 @@ in
         POSTGRES_USER = "postgres";
         POSTGRES_PASSWORD = "admin";
       };
-      ports = [ "${lanAddress}:5432:5432/tcp" ];
       volumes = [ "${hawkbitDataRoot}/postgres:/var/lib/postgresql/data:rw" ];
       extraArgs = [
         "--health-cmd"
@@ -236,7 +256,9 @@ in
     };
     docker-hawkbit-rabbitmq = mkDockerService {
       name = "hawkbit-rabbitmq";
-      image = "rabbitmq:3.13.7-management-alpine";
+      # hawkBit 1.0.4 needs RabbitMQ 4. Version 3.13 rejects the queues hawkBit
+      # creates for its internal messages ("invalid arg 'x-queue-leader-locator'").
+      image = "rabbitmq:4.4.1-management-alpine";
       hostname = "rabbitmq";
       aliases = [ "rabbitmq" ];
       environment = {
@@ -244,16 +266,14 @@ in
         RABBITMQ_DEFAULT_USER = "guest";
         RABBITMQ_DEFAULT_PASS = "guest";
       };
-      ports = [
-        "${lanAddress}:15672:15672/tcp"
-        "${lanAddress}:5672:5672/tcp"
-      ];
       after = [ "docker-hawkbit-network.service" ];
       requires = [ "docker-hawkbit-network.service" ];
     };
     docker-hawkbit-ddi = mkDockerService {
       name = "hawkbit-ddi";
       image = "hawkbit/hawkbit-ddi-server:${hawkbitVersion}";
+      extraArgs = hawkbitUserArgs;
+      waitForPostgres = true;
       aliases = [ "hawkbit-ddi" ];
       environment = databaseEnvironment // {
         # System-wide default device poll interval, for a faster demo/test
@@ -279,6 +299,8 @@ in
     docker-hawkbit-dmf = mkDockerService {
       name = "hawkbit-dmf";
       image = "hawkbit/hawkbit-dmf-server:${hawkbitVersion}";
+      extraArgs = hawkbitUserArgs;
+      waitForPostgres = true;
       aliases = [ "hawkbit-dmf" ];
       environment = databaseEnvironment;
       after = [
@@ -295,6 +317,8 @@ in
     docker-hawkbit-mgmt = mkDockerService {
       name = "hawkbit-mgmt";
       image = "hawkbit/hawkbit-mgmt-server:${hawkbitVersion}";
+      extraArgs = hawkbitUserArgs;
+      waitForPostgres = true;
       aliases = [ "hawkbit-mgmt" ];
       environment = mgmtEnvironment;
       envFile = config.sops.secrets.hawkbit_env.path;
@@ -313,7 +337,12 @@ in
     };
     docker-hawkbit-ui = mkDockerService {
       name = "hawkbit-ui";
-      image = "ghcr.io/dogukanarat/hawkbit-ui";
+      # Needs Docker, not Podman: the image's nginx config looks up hawkbit-mgmt
+      # through Docker's built-in DNS server at 127.0.0.11. Podman's DNS server
+      # lives at a different address, so the UI can't reach the management API.
+      # The project only publishes a moving "latest" tag, so pin its digest.
+      # Pinned 2026-12-04 to the image built 2026-06-25.
+      image = "ghcr.io/dogukanarat/hawkbit-ui@sha256:21e914d69569b532b14a4e5217c129ab5ca079d269c011ac9901aac495760bf3";
       environment = {
         HAWKBIT_URL = "http://hawkbit-mgmt:8080";
       };
