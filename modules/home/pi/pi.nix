@@ -6,6 +6,14 @@ let
     { lib, ... }:
     {
       options.my.features.pi = lib.mkEnableOption "the Pi coding agent";
+      options.my.pi.sandbox = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Run `pi` inside bubblewrap (see _pi.nix). `pi-unsandboxed` stays
+          available for deliberate unsandboxed runs.
+        '';
+      };
       options.my.pi.ollama = {
         baseUrl = lib.mkOption {
           type = lib.types.str;
