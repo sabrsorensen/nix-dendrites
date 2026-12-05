@@ -85,6 +85,7 @@
           noctalia = host.features.noctalia;
           claude = host.features.claudeCode;
           codex = host.features.codex;
+          pi = host.features.pi;
           recall = host.features.recall;
         };
         my.bash.isSteamDeck = host.platform == "steamdeck";

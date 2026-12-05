@@ -20,7 +20,7 @@ in
       url = "github:DietrichGebert/ponytail";
       flake = false;
     };
-    # codex, rtk and herdr packages. No nixpkgs follows: upstream's binary
+    # codex, rtk, herdr and pi packages. No nixpkgs follows: upstream's binary
     # cache only hits on its own nixpkgs (and its unfree config applies there).
     llm-agents.url = "github:numtide/llm-agents.nix";
   };
@@ -33,7 +33,7 @@ in
     let
       features = config.my.host.features;
     in
-    lib.mkIf (features.claudeCode || features.codex) {
+    lib.mkIf (features.claudeCode || features.codex || features.pi) {
       nix.settings = {
         extra-substituters = [ "https://cache.numtide.com" ];
         extra-trusted-public-keys = [

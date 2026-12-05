@@ -33,6 +33,10 @@
         # Media
         beets = true;
         demlo = true;
+
+        # Local LLM
+        ollama = true;
+        pi = true;
       };
       services = {
         ankerctl = true;

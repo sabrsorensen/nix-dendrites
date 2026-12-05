@@ -2,6 +2,7 @@
 { pkgs, ... }:
 {
   networking.hostName = "ZaphodBeeblebrox";
+  my.pi.ollamaServer = "atlasuponraiden";
   my.host = {
     name = "ZaphodBeeblebrox";
     formFactor = "laptop";
@@ -40,6 +41,7 @@
       zed = true;
       vscode = false;
       claude = true;
+      pi = true;
 
       # Personal apps and storage
       bitwarden = true;
