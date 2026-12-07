@@ -95,6 +95,19 @@ let
           azdoMcp
         ]
         ++ lib.optional (pkgs ? spec-kit) pkgs.spec-kit;
+        home.file.".codex/AGENTS.md".text = ''
+          # Higi engineering tool routing
+
+          For Higi work, honor explicit tool requests and saved github-access
+          or atlassian-access preferences. Otherwise, prefer authenticated GitHub
+          CLI (gh) for GitHub and authenticated Atlassian TWG CLI (twg) for Jira
+          and Confluence.
+
+          If the preferred CLI is unavailable or unauthenticated, use HigishGitHub
+          for higish repositories, HigiJira for Jira, and HigiConfluence for
+          Confluence. Obtain any required Atlassian cloud ID from the same
+          connector that will use it.
+        '';
         home.file.".codex/skills/herdr/SKILL.md" = {
           source = herdrSkill;
           force = true;

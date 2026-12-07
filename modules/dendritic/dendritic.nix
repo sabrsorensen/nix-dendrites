@@ -35,15 +35,15 @@
     # Determinate's nested nix-src deliberately uses its own nixpkgs
     # compatibility pin. Following that subtree to the root weekly nixpkgs
     # can make nix itself fail to build when a Boost backport no longer
-    # applies cleanly. Keep Determinate intact while deduplicating the rest
-    # of the lock graph.
+    # applies cleanly. llm-agents also needs its upstream nixpkgs pin for
+    # the Rust toolchain used by its package catalog.
     flake-file.prune-lock.program = lib.mkForce (
       prunePkgs:
       prunePkgs.writeShellApplication {
         name = "nix-auto-follow";
         runtimeInputs = [ inputs.nix-auto-follow.packages.${prunePkgs.stdenv.hostPlatform.system}.default ];
         text = ''
-          auto-follow --ignore determinate "$1" > "$2"
+          auto-follow --ignore determinate --ignore llm-agents "$1" > "$2"
         '';
       }
     );

@@ -20,9 +20,13 @@ in
       url = "github:DietrichGebert/ponytail";
       flake = false;
     };
-    # codex, rtk, herdr and pi packages. No nixpkgs follows: upstream's binary
-    # cache only hits on its own nixpkgs (and its unfree config applies there).
-    llm-agents.url = "github:numtide/llm-agents.nix";
+    # Update these revisions together using the nixpkgs pin in llm-agents' lock.
+    # Its package catalog needs that toolchain and its binary cache uses that pin.
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix/461dff56ddbc1b0bce660a80638014beabf05722";
+      inputs.nixpkgs.follows = "llm-agents-nixpkgs";
+    };
+    llm-agents-nixpkgs.url = "github:NixOS/nixpkgs/0239e8531fa85b5e6c75eb4bac462c20a9aae230";
   };
 
   dendritic.homeManagerModules = [ homeModule ];
