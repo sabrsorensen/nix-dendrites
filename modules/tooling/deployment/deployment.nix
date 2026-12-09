@@ -48,6 +48,7 @@
               "/run/current-system/sw/bin/nix-env"
               "/run/current-system/sw/bin/env"
               "/run/current-system/sw/bin/nix"
+              "/run/current-system/sw/bin/true"
               "/nix/store/*/bin/switch-to-configuration"
             ];
       };

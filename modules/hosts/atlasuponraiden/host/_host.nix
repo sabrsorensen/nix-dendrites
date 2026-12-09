@@ -108,7 +108,13 @@
       RuntimeWatchdogSec = "60s";
       RebootWatchdogSec = "10min";
     };
-    boot.kernel.sysctl."kernel.panic" = 30;
+    # Dec 6/9: the watchdog didn't always bring it back (one freeze sat 8 h), so also panic, and
+    # hence reboot, on lockups the kernel can see itself (a core stuck with interrupts off or on).
+    boot.kernel.sysctl = {
+      "kernel.panic" = 30;
+      "kernel.hardlockup_panic" = 1;
+      "kernel.softlockup_panic" = 1;
+    };
     my.immich.mediaLocation = "/AnomalyRealm/media/photos";
     my.media = {
       dataRoot = "/AnomalyRealm/media";
