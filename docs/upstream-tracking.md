@@ -132,10 +132,11 @@ its flake outputs, so they depend on upstream's repo layout. A layout change
 fails evaluation loudly rather than silently.
 
 - **reolink-cli** (`modules/features/reolink/`). Version comes from
-  upstream's `package.json` and the release-tarball hash from
+  upstream's `.claude-plugin/plugin.json` (`package.json` until upstream
+  dropped it in 0.24.1) and the release-tarball hash from
   `checksums/v<version>.sha256`, so a `flake.lock` bump of `reolink-cli` is
   the whole update; read upstream's `CHANGELOG.md` before committing one. If
-  an update 404s on the tarball, upstream bumped `package.json` before
+  an update 404s on the tarball, upstream bumped the version before
   publishing the release assets; rerun the update later. To hold a release
   back, pin the input to a tag (`github:reolink/reolink-cli/v<version>`) and
   record the pin and its reason here.

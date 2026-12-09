@@ -1,6 +1,6 @@
 { inputs, ... }:
 {
-  # Upstream commits package.json (version) and checksums/v<version>.sha256
+  # Upstream commits .claude-plugin/plugin.json (version) and checksums/v<version>.sha256
   # alongside each release, so `nix flake update` moving this input is the
   # signal to review CHANGELOG.md. To hold back a release, pin the input to a
   # tag (e.g. "github:reolink/reolink-cli/v0.18.3") and note it in

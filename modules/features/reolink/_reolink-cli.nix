@@ -8,7 +8,7 @@
 let
   # Version and release-asset hash both come from the pinned upstream repo, so
   # a flake.lock bump is the whole update.
-  inherit (lib.importJSON "${reolink-cli-src}/package.json") version;
+  inherit (lib.importJSON "${reolink-cli-src}/.claude-plugin/plugin.json") version;
   asset = "reolink-cli-${version}-external-linux-x86_64.tar.gz";
   checksumFile = "${reolink-cli-src}/checksums/v${version}.sha256";
   checksumLine =
