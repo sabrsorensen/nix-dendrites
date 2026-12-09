@@ -26,7 +26,6 @@
       BASE_URL = if cfg.baseUrl != null then cfg.baseUrl else "https://${cfg.hostName}.${domain}";
       ALLOW_SIGNUP = lib.boolToString cfg.allowSignup;
     };
-    extraOptions = [ ];
     credentialsFile = null;
     database.createLocally = true;
   };
