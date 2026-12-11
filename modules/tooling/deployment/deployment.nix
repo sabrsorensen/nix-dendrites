@@ -35,22 +35,18 @@
           "nixos-test"
         ];
       };
+      # Unrestricted on purpose. Deploying a system closure is root, and nix-remote is a trusted
+      # user, so it can always get root (e.g. via a store path it adds itself); a command allowlist
+      # only broke deploys whenever nh changed how it activates. The boundary is the SSH key:
+      # anything in authorizedKeyFiles is root on this host.
       remoteDeployRule = {
         users = [ "nix-remote" ];
-        commands =
-          map
-            (command: {
-              inherit command;
-              options = [ "NOPASSWD" ];
-            })
-            [
-              "/run/current-system/sw/bin/nixos-rebuild"
-              "/run/current-system/sw/bin/nix-env"
-              "/run/current-system/sw/bin/env"
-              "/run/current-system/sw/bin/nix"
-              "/run/current-system/sw/bin/true"
-              "/nix/store/*/bin/switch-to-configuration"
-            ];
+        commands = [
+          {
+            command = "ALL";
+            options = [ "NOPASSWD" ];
+          }
+        ];
       };
     in
     {

@@ -32,6 +32,8 @@ in
     "d /home/nix-remote 0750 nix-remote nix-remote -"
   ];
   security.sudo.extraRules = lib.optionals enableRemoteUser [ remoteDeployRule ];
+  # nh diffs a remote deploy by running dix (>= 3.0.0) on the target; without it the diff is skipped.
+  environment.systemPackages = lib.optionals enableRemoteUser [ pkgs.dix ];
   nix = {
     distributedBuilds = lib.mkDefault useAtlasBuilder;
     buildMachines = lib.mkDefault (lib.optionals useAtlasBuilder [ atlasBuilder ]);

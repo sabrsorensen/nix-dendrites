@@ -68,6 +68,12 @@ in
           https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
           ";
         PATCH_DEFINITIONS = "/patches";
+        MODRINTH_PROJECTS = "magnetic";
+        HANGAR_PROJECTS = "
+        JReiProxyServer
+        ViaVersion
+        ViaBackwards
+        ";
       };
       volumes = [
         "/opt/minecraft/minecraft-server/data:/data:rw"

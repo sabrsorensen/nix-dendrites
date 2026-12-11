@@ -266,7 +266,8 @@ def deploy_nixos(config: Config, mode: str, target: str, extra: list[str], unsaf
                 return 1
         switch = [
             "nh", "os", "switch", config.flake, "-H", target_lower,
-            "--target-host", target_ssh, *update, "--keep-going", "--", *extra,
+            "--target-host", target_ssh, "--elevation-strategy", "passwordless",
+            *update, "--keep-going", "--", *extra,
         ]
         result = run_inhibited(config, switch)
         if result.returncode != 0:
