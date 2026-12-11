@@ -13,7 +13,7 @@ authoritative record; this table is just an index.
 |---|---|---|
 | flashrom `doCheck = false` (NixOS/nixpkgs#558302, fix PR #563332) | `modules/platforms/rpi/rpi-base/_rpi-base.nix` | RPi |
 | pnpm 9.15.9 for six lockfile-v6 Decky plugins | `decky-catalog/packages/_pnpm9.nix`, `catalog.nix`, `_decky-loader.nix` | Steam Deck |
-| unifideck built from the sabrsorensen fork's rebase-0.8.0 branch (upstream #447, NixOS browser) | `decky-catalog/packages/catalog.nix` | Steam Deck |
+| unifideck built from the sabrsorensen fork's rebase-0.8.1 branch (upstream #447, NixOS browser) | `decky-catalog/packages/catalog.nix` | Steam Deck |
 | appimage-run + libunwind | `modules/features/appimage/_appimage.nix` | appimage hosts |
 | nmse's appimage-run + libunwind | `modules/features/nomanssky/_nmse.nix` | noMansSky hosts |
 | nmse AppDir with bundled Wine's `i386-unix` removed (otherwise Wine re-execs the 32-bit loader, and appimage-run's FHS env has no `/lib/ld-linux.so.2`); recheck on each NMSE bump | `modules/features/nomanssky/_nmse.nix` | noMansSky hosts |

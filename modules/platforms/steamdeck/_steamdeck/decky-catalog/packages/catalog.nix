@@ -181,9 +181,10 @@ in
   };
   "unifideck" = mk {
     pname = "unifideck";
-    # Fork, not upstream: our rebase-0.8.0 branch is upstream Release-0.8.0
-    # plus eight commits, none of them upstream yet:
-    # - #447 (https://github.com/mubaraknumann/unifideck/issues/447): 0.8.0
+    # Fork, not upstream: our rebase-0.8.1 branch is upstream 0.8.1 (main @
+    # e8dacc15; upstream's Release-0.8.1 tag mistakenly points at the 0.8.0
+    # commit) plus seven commits, none of them upstream yet:
+    # - #447 (https://github.com/mubaraknumann/unifideck/issues/447): 0.8.1
     #   still *presumes* a Battle.net game account for every catalog program
     #   (library.grant_ownership). The fork fetches the real set from
     #   account.battle.net/api/games-and-subs through the shared browser
@@ -193,25 +194,24 @@ in
     #   `sortas` on new shortcuts, and a test cleanup.
     # - bin/unifideck-launcher restores PATH from CS_PATH when Steam's
     #   containerised steamrt64 client launches it with PATH unset.
-    # - ge_download keeps GE-Proton's read-only file modes on extract
-    #   (tarfile's "data" filter forces owner-write): Steam runs every compat
-    #   tool against the shared compatdata/0 prefix at login, and Wine then
-    #   writes other versions' DLLs through its symlinks into any writable
-    #   install. 0.8.0 only repairs that damage after the fact.
     # - Commits the websockets 16.1.1 files the repo's `py_modules/*` ignore
     #   rule dropped (see pythonDeps below).
     # - chrome_installer prefers a `chromium` on PATH over its pinned
     #   ungoogled-chromium download, a generic-Linux binary that cannot start
     #   on NixOS (see the decky-loader module's systemPackages comment).
+    # The fork's old ge_download read-only-extract patch was dropped at 0.8.1:
+    # upstream now seals GE's Wine libs read-only itself
+    # (ge_installer._seal -> proton_integrity.protect_wine_libs), leaving
+    # directories writable so its new GE pruning still works.
     # Move back to upstream (owner = "mubaraknumann") if those land there or
     # stop mattering.
-    # srcHash pins rebase-0.8.0 at 09e73ee9 (2026-11-09); bump
+    # srcHash pins rebase-0.8.1 at ac1e710c (2026-12-10); bump
     # both hashes (set them to lib.fakeHash and build) to pick up new
     # commits.
     owner = "sabrsorensen";
     repo = "unifideck";
-    rev = "rebase-0.8.0";
-    srcHash = "sha256-0HXO8rEj1qJ1sUig/4K2e6WAq7U9FZ74xGNmesAWliM=";
+    rev = "rebase-0.8.1";
+    srcHash = "sha256-lwTFvwTMpdK7rzwvQ6S3zdW0YRdXvAGqKm0lJEbFVWQ=";
     pnpmHash = "sha256-xpkbLSaMVU3FfROkUKr6+BNC7uB1/dLJtj0wYgaDJGM=";
     executablePaths = [ "*/bin/*" ];
     # requirements.txt: aiohttp (auth/CDP/store clients, 38 import sites),

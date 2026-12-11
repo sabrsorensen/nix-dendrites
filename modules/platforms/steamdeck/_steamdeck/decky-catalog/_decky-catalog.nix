@@ -254,15 +254,15 @@ in
       and delete _pnpm9.nix plus the insecure-package entry when none remain.
     ''
     ''
-      unifideck builds from the sabrsorensen/unifideck fork's rebase-0.8.0
-      branch (upstream Release-0.8.0 + the Battle.net games-and-subs producer
+      unifideck builds from the sabrsorensen/unifideck fork's rebase-0.8.1
+      branch (upstream 0.8.1 + the Battle.net games-and-subs producer
       for upstream issue #447 + NixOS and collection/shortcut fixes), not
-      mubaraknumann/unifideck. Upstream 0.8.0 presumes every Battle.net
+      mubaraknumann/unifideck. Upstream 0.8.1 presumes every Battle.net
       game account instead of fetching them. Switch catalog.nix back to
       owner = "mubaraknumann" once upstream has these -- check with:
         gh issue view 447 -R mubaraknumann/unifideck --json state
         gh release view -R mubaraknumann/unifideck --json tagName
-        gh api 'repos/mubaraknumann/unifideck/compare/main...sabrsorensen:unifideck:rebase-0.8.0' \
+        gh api 'repos/mubaraknumann/unifideck/compare/main...sabrsorensen:unifideck:rebase-0.8.1' \
           --jq '"fork ahead_by=\(.ahead_by) behind_by=\(.behind_by)"'
     ''
   ];
