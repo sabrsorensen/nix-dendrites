@@ -30,12 +30,16 @@
       customDNS = {
         customTTL = "1h";
         mapping = {
-          "geo.hivebedrock.network" = networkConfig.atlasuponraiden;
-          "hivebedrock.network" = networkConfig.atlasuponraiden;
-          "play.inpvp.net" = networkConfig.atlasuponraiden;
-          "mco.lbsg.net" = networkConfig.atlasuponraiden;
-          "play.galaxite.net" = networkConfig.atlasuponraiden;
-          "play.enchanted.gg" = networkConfig.atlasuponraiden;
+          # BedrockConnect DNS-hijack overrides, disabled: Bedrock 1.26.70+
+          # consoles open TLS to the real featured-server hostname, so these
+          # only break those servers on the LAN. Switch now joins via a public
+          # BedrockConnect friend bot (see services/minecraft/_minecraft.nix).
+          # "geo.hivebedrock.network" = networkConfig.atlasuponraiden;
+          # "hivebedrock.network" = networkConfig.atlasuponraiden;
+          # "play.inpvp.net" = networkConfig.atlasuponraiden;
+          # "mco.lbsg.net" = networkConfig.atlasuponraiden;
+          # "play.galaxite.net" = networkConfig.atlasuponraiden;
+          # "play.enchanted.gg" = networkConfig.atlasuponraiden;
         };
       };
       blocking = {
