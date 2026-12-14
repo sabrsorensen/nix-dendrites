@@ -13,6 +13,24 @@
 let
   toInt = value: if builtins.isInt value then value else builtins.fromJSON value;
   delugeImage = import ./_deluge-image.nix { inherit pkgs; };
+  configDir = "${mediaCfg.configRoot}/${serviceName}";
+  # Copies Deluge's torrent list aside. Deluge rewrites torrents.state with no check that it
+  # still holds every torrent, and a stop cut short (2026-12-09: s6 "unable to talk to
+  # shutdownd" during a reboot) saved a list that lost all 460 torrents. Its own archive only
+  # triggers on a bad shutdown it can detect, so keep our own: before each stop (the list from
+  # the last periodic save, at most 200 s old) and before each start. Never blocks the unit.
+  backupState = pkgs.writeShellScript "deluge-backup-state" ''
+    state=${configDir}/state
+    backups=${configDir}/state-backups
+    [ -s "$state/torrents.state" ] || exit 0
+    install -d -m 0750 -o ${serviceName} -g ${groupName} "$backups"
+    dest="$backups/$(date +%Y-%m-%dT%H-%M-%S)-$1"
+    install -d -m 0750 -o ${serviceName} -g ${groupName} "$dest"
+    cp -p "$state"/torrents.state "$state"/torrents.fastresume "$dest"/ 2>/dev/null
+    # Keep the newest 30.
+    ls -1d "$backups"/*/ | sort | head -n -30 | xargs -r rm -rf --
+    exit 0
+  '';
 in
 {
   warnings = [
@@ -55,7 +73,8 @@ in
       dependsOn = [ "gluetun" ];
       devices = [ ];
       environment = {
-        "DELUGE_LOGLEVEL" = "error";
+        # warning, not error: a torrent Deluge fails to load at startup is logged as a warning.
+        "DELUGE_LOGLEVEL" = "warning";
         # deluged writes torrents.state/fastresume on SIGTERM; with many
         # torrents that outlasts s6-overlay's default 3s grace and the
         # truncated state makes Deluge forget every torrent on next start.
@@ -114,6 +133,9 @@ in
       ];
     };
   };
+  # preStop is the unit's ExecStop (podman stop), so mkBefore runs the backup first.
+  systemd.services."podman-deluge".preStop = lib.mkBefore "${backupState} before-stop || true";
+  systemd.services."podman-deluge".preStart = lib.mkBefore "${backupState} before-start || true";
   systemd.services."podman-deluge".serviceConfig.TimeoutStopSec = lib.mkForce 300;
   systemd.services."podman-deluge".after = [ "podman-network-media.service" ];
   systemd.services."podman-deluge".requires = [ "podman-network-media.service" ];

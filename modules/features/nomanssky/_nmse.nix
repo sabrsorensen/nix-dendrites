@@ -20,7 +20,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "nmse";
-  version = "1.5.12";
+  version = "1.7.4";
 
   # Upstream only ships prebuilt releases (AppImage / macOS dmg), no source
   # build. The asset filename embeds the version, so `/latest/download/`
@@ -30,7 +30,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # fetchurl still enforces the pinned hash).
   src = fetchurl {
     url = "https://github.com/vectorcmdr/NMSE/releases/latest/download/NMSE-${finalAttrs.version}-Release-x64.AppImage";
-    hash = "sha256-lLQ9oVPAoxwRqtn5ttgpPSXGIqDVIQqwISjx1dNIGb8=";
+    hash = "sha256-ToAua6MIEfwRHEEKpls6vXH48sQnsrrCXi/0oJwK2Jk=";
   };
 
   appdir = appimageTools.extract {

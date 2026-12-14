@@ -77,7 +77,7 @@ in
     owner = "SteamGridDB";
     repo = "decky-steamgriddb";
     rev = "HEAD";
-    srcHash = "sha256-kz9bh4MeYTJVu2xeezu2ctWQZgkJ34neuVl2GwBJ194=";
+    srcHash = "sha256-fD7rFG/NgFYYZ/y+FwNPBSB//pi6bIBt9NPTdeXc+6Q";
     pnpmHash = "sha256-oReXKybPJbO4xKk2w0/cvx9HgQ+RL1jgl8Uod4AKqmA=";
     legacyLockfile = true;
   };
@@ -114,7 +114,7 @@ in
     pname = "decky-tabmaster";
     owner = "Tormak9970";
     repo = "TabMaster";
-    rev = "main";
+    rev = "v3.1.1";
     srcHash = "sha256-EYJ5AkknxWVZLh+mI6GujWyVQtHqP1IpqFBIpPEeO94=";
     pnpmHash = "sha256-ha4Lj5lEaDd7QLgUoTEMwpfPp7Ef7Y3OrGkxj9aFxrs=";
     verifyMainPy = false;

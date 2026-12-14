@@ -12,6 +12,7 @@ authoritative record; this table is just an index.
 | Item | Where | Hosts |
 |---|---|---|
 | flashrom `doCheck = false` (NixOS/nixpkgs#558302, fix PR #563332) | `modules/platforms/rpi/rpi-base/_rpi-base.nix` | RPi |
+| Jovian pipewire 1.6.12-jupiter0-jovian1 without nixpkgs' `libcamera-0.8-compat.patch` (Jovian-Experiments/Jovian-NixOS#613); pinned to that version, drops itself on a Jovian bump | `modules/platforms/steamdeck/_steamdeck/jovian/jovian.nix` | Steam Deck |
 | pnpm 9.15.9 for six lockfile-v6 Decky plugins | `decky-catalog/packages/_pnpm9.nix`, `catalog.nix`, `_decky-loader.nix` | Steam Deck |
 | unifideck built from the sabrsorensen fork's rebase-0.8.1 branch (upstream #447, NixOS browser) | `decky-catalog/packages/catalog.nix` | Steam Deck |
 | appimage-run + libunwind | `modules/features/appimage/_appimage.nix` | appimage hosts |
