@@ -9,7 +9,7 @@ let
     }:
     let
       isSteamDeck = config.my.host.platform == "steamdeck";
-      jovianPipewireBroken = "1.6.12-jupiter0-jovian1";
+      jovianPipewireBroken = "1.6.12-jupiter0-jovian2";
     in
     {
       # Jovian's option surface is imported on every host so broadcast

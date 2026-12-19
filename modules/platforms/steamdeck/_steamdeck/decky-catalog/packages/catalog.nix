@@ -114,8 +114,8 @@ in
     pname = "decky-tabmaster";
     owner = "Tormak9970";
     repo = "TabMaster";
-    rev = "v3.1.1";
-    srcHash = "sha256-EYJ5AkknxWVZLh+mI6GujWyVQtHqP1IpqFBIpPEeO94=";
+    rev = "v3.2.0";
+    srcHash = "sha256-CwCY9QZ/51V0Oa7k9glRS96LZj7HBLYGNCmG1NhUVzk=";
     pnpmHash = "sha256-ha4Lj5lEaDd7QLgUoTEMwpfPp7Ef7Y3OrGkxj9aFxrs=";
     verifyMainPy = false;
   };

@@ -28,9 +28,9 @@
       # Desktop
       gui = true;
       plasma = true;
-      hyprland = true;
-      niri = true;
-      noctalia = true;
+      hyprland = false;
+      niri = false;
+      noctalia = false;
       deskflow = false;
       flatpak = true;
 

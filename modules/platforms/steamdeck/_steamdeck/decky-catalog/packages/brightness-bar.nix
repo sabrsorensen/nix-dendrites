@@ -11,9 +11,9 @@ mkDeckyPlugin {
     owner = "rasitayaz";
     repo = "decky-brightness-bar";
     rev = "main";
-    hash = "sha256-pUA81PmMfNIu0184rSxw1LPw4HldzIJAFfmf/LyfiBQ=";
+    hash = "sha256-dc5cGg08U84Xy0r+xapf935Y5/unbFFIRrzF06X1rHc=";
   };
-  hash = "sha256-rHoJpFwYFokFb/kU/WOk7/o3vhbnn1sWRj5EPwV9V1Y=";
+  hash = "sha256-R2joeyBt29F7f9PXXOugwfxoyuIdCLBpk0/SnxgxW78=";
   # Upstream's pnpm-lock.yaml is lockfileVersion 6.0, too old for pnpm_11 to
   # force-convert under --frozen-lockfile; read it with the pnpm major it was
   # generated for instead of forcing a fresh (potentially drifted) one.
